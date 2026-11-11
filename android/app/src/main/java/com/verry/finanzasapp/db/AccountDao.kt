@@ -7,9 +7,10 @@ import androidx.room.Query
 
 @Dao
 interface AccountDao {
-    @Query("SELECT * FROM local_accounts")
+    @Query("SELECT * FROM accounts")
     suspend fun getLocalAccounts(): List<AccountEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveAccounts(accounts: List<AccountEntity>)
+
 }

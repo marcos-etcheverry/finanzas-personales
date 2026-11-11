@@ -6,11 +6,14 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "pending_transactions")
 data class PendingTransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val type: String,
+    val type: String, // "EXPENSE", "INCOME", "TRANSFER"
     val accountUid: String,
-    val categoryUid: String?,
-    val tag: String?,
+    val targetAccountUid: String? = null, // Útil si es transferencia
+    val categoryUid: String? = null,
+    val tag: String? = null,
     val amount: Double,
-    val comment: String?,
-    val createdAt: Long = System.currentTimeMillis()
+    val targetAmount: Double? = null,
+    val comment: String? = null,
+    val date: String? = null,
+    val installments: Int = 1 // <-- Agregamos 'val' aquí
 )

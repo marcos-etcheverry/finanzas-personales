@@ -28,6 +28,19 @@ fun TransactionDetailScreen(
     val isIncome = title.contains("Ingreso", ignoreCase = true)
     val accentColor = if (isIncome) Color(0xFF10B981) else Color(0xFFEF4444)
 
+    // Función auxiliar defensiva para deducir el símbolo según el título de la cuenta
+    fun getCurrencySymbol(accountTitle: String?): String {
+        val upper = (accountTitle ?: "").uppercase()
+        return when {
+            upper.contains("USD") || upper.contains("DÓLAR") || upper.contains("DOLAR") || upper.contains("USD") -> "US$"
+            upper.contains("EUR") || upper.contains("EURO") -> "EUR"
+            else -> "$"
+        }
+    }
+
+    // Símbolo para el total general (basado en la primera transacción de la lista o por defecto $)
+    val globalCurrencySymbol = getCurrencySymbol(transactions.firstOrNull()?.accountTitle)
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -50,7 +63,7 @@ fun TransactionDetailScreen(
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = title.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
                     Text(
-                        text = maskValue ?: "$ ${String.format("%,.2f", totalAmount)}",
+                        text = maskValue ?: "$globalCurrencySymbol ${String.format("%,.2f", totalAmount)}",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = accentColor
@@ -79,6 +92,7 @@ fun TransactionDetailScreen(
             items(transactions.size) { index ->
                 val tx = transactions[index]
                 val sign = if (isIncome) "+" else "-"
+                val txCurrencySymbol = getCurrencySymbol(tx.accountTitle)
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
@@ -98,7 +112,7 @@ fun TransactionDetailScreen(
                             Text(text = "${tx.date ?: ""} • ${tx.accountTitle ?: "Cuenta"} • ${tx.categoryTitle ?: "Sin categoría"}", fontSize = 10.sp, color = Color(0xFF94A3B8))
                         }
                         Text(
-                            text = maskValue ?: "$sign $ ${String.format("%,.2f", tx.amount ?: 0.0)}",
+                            text = maskValue ?: "$sign $txCurrencySymbol ${String.format("%,.2f", tx.amount ?: 0.0)}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Black,
                             color = accentColor

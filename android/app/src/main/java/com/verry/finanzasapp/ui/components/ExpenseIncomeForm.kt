@@ -65,6 +65,14 @@ fun ExpenseIncomeForm(
     val context = LocalContext.current
     val serverBaseUrl = ServerConfig.getServerUrl(context).removeSuffix("/")
 
+    // Símbolo dinámico basado en la cuenta seleccionada actualmente
+    val selectedCurrencyCode = (selectedAccount?.currencyCode ?: selectedAccount?.currency ?: "ARS").uppercase()
+    val selectedSymbol = when (selectedCurrencyCode) {
+        "USD", "US$" -> "US$"
+        "EUR", "€" -> "€"
+        else -> "$"
+    }
+
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Color(0xFF3B82F6),
         unfocusedBorderColor = Color(0xFF232F48),
@@ -108,6 +116,13 @@ fun ExpenseIncomeForm(
                 onDismissRequest = { expandedAccount = false }
             ) {
                 accountsList.forEach { account ->
+                    val accCode = (account.currencyCode ?: account.currency ?: "ARS").uppercase()
+                    val accSym = when (accCode) {
+                        "USD", "US$" -> "US$"
+                        "EUR", "€" -> "€"
+                        else -> "$"
+                    }
+
                     DropdownMenuItem(
                         text = {
                             Row(
@@ -149,7 +164,7 @@ fun ExpenseIncomeForm(
 
                                 Column {
                                     Text(
-                                        text = "${account.title ?: account.name ?: "Cuenta"} ($${String.format("%,.2f", account.balance)})",
+                                        text = "${account.title ?: account.name ?: "Cuenta"} ($accSym ${String.format("%,.2f", account.balance)})",
                                         fontSize = 13.sp,
                                         color = Color.White
                                     )
@@ -173,7 +188,7 @@ fun ExpenseIncomeForm(
             OutlinedTextField(
                 value = amountText,
                 onValueChange = onAmountChange,
-                label = { Text("Monto ($)") },
+                label = { Text("Monto ($selectedSymbol)") }, // <-- Etiqueta dinámica según la cuenta seleccionada
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = textFieldColors,
                 modifier = Modifier.weight(1f)
@@ -324,6 +339,7 @@ fun ExpenseIncomeForm(
         }
 
         // 5. CUOTAS (Solo si es Gasto con Tarjeta de Crédito)
+// 5. CUOTAS (Solo si es Gasto con Tarjeta de Crédito)
         if (operationMode == "EXPENSE" && isCreditCardSelected) {
             ExposedDropdownMenuBox(
                 expanded = expandedInstallments,
@@ -346,6 +362,7 @@ fun ExpenseIncomeForm(
                         DropdownMenuItem(
                             text = { Text("$inst Cuota(s)") },
                             onClick = {
+                                android.util.Log.d("DEBUG_COMBO", "Usuario seleccionó $inst cuotas")
                                 onInstallmentsSelected(inst)
                                 expandedInstallments = false
                             }

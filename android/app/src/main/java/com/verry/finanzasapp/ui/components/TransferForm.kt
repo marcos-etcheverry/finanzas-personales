@@ -29,8 +29,16 @@ fun TransferForm(
     var expandedSourceDropdown by remember { mutableStateOf(false) }
     var expandedTargetDropdown by remember { mutableStateOf(false) }
 
+    // Símbolo dinámico basado en la cuenta de origen seleccionada
+    val sourceCurrencyCode = (sourceAccount?.currencyCode ?: sourceAccount?.currency ?: "ARS").uppercase()
+    val sourceSymbol = when (sourceCurrencyCode) {
+        "USD", "US$" -> "US$"
+        "EUR", "€" -> "€"
+        else -> "$"
+    }
+
     Column(modifier = Modifier.padding(16.dp)) {
-        // CUENTA ORIGEN
+        // 1. CUENTA ORIGEN
         ExposedDropdownMenuBox(
             expanded = expandedSourceDropdown,
             onExpandedChange = { expandedSourceDropdown = !expandedSourceDropdown }
@@ -48,8 +56,14 @@ fun TransferForm(
                 onDismissRequest = { expandedSourceDropdown = false }
             ) {
                 cashAccounts.forEach { account ->
+                    val accCode = (account.currencyCode ?: account.currency ?: "ARS").uppercase()
+                    val accSym = when (accCode) {
+                        "USD", "US$" -> "US$"
+                        "EUR", "€" -> "€"
+                        else -> "$"
+                    }
                     DropdownMenuItem(
-                        text = { Text("${account.title} ($${account.balance})") },
+                        text = { Text("${account.title} ($accSym ${String.format("%,.2f", account.balance)})") },
                         onClick = {
                             onSourceSelected(account)
                             expandedSourceDropdown = false
@@ -61,7 +75,7 @@ fun TransferForm(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // CUENTA DESTINO
+        // 2. CUENTA DESTINO
         ExposedDropdownMenuBox(
             expanded = expandedTargetDropdown,
             onExpandedChange = { expandedTargetDropdown = !expandedTargetDropdown }
@@ -79,8 +93,14 @@ fun TransferForm(
                 onDismissRequest = { expandedTargetDropdown = false }
             ) {
                 cashAccounts.forEach { account ->
+                    val accCode = (account.currencyCode ?: account.currency ?: "ARS").uppercase()
+                    val accSym = when (accCode) {
+                        "USD", "US$" -> "US$"
+                        "EUR", "€" -> "€"
+                        else -> "$"
+                    }
                     DropdownMenuItem(
-                        text = { Text("${account.title} ($${account.balance})") },
+                        text = { Text("${account.title} ($accSym ${String.format("%,.2f", account.balance)})") },
                         onClick = {
                             onTargetSelected(account)
                             expandedTargetDropdown = false
@@ -92,10 +112,11 @@ fun TransferForm(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        // 3. MONTO A TRANSFERIR CON SÍMBOLO DINÁMICO
         OutlinedTextField(
             value = transferAmountText,
             onValueChange = onAmountChange,
-            label = { Text("Monto a Transferir") },
+            label = { Text("Monto a Transferir ($sourceSymbol)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth()
         )

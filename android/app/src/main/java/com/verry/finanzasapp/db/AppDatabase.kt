@@ -7,17 +7,22 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
-        PendingTransactionEntity::class,
         AccountEntity::class,
-        CategoryEntity::class
-    ],
-    version = 6,
+        CategoryEntity::class,
+        LocalTransactionEntity::class,
+        LocalCreditCardProjectionEntity::class,
+        LocalCreditCardDetailEntity::class,
+        PendingTransactionEntity::class
+               ],
+    version = 16, // Incrementamos versión
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun categoryDao(): CategoryDao
     abstract fun accountDao(): AccountDao
-    abstract fun pendingTransactionDao(): PendingTransactionDao // <-- ¡Esta es la línea que faltaba declarar!
+    abstract fun categoryDao(): CategoryDao
+    abstract fun transactionDao(): TransactionDao
+    abstract fun creditCardDao(): CreditCardDao
+    abstract fun pendingTransactionDao(): PendingTransactionDao
 
     companion object {
         @Volatile

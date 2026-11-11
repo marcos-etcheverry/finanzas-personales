@@ -1,8 +1,7 @@
-
 package com.verry.finanzasapp.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable // <-- Importante
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,7 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip // <-- Importante
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -22,7 +21,7 @@ import com.verry.finanzasapp.network.AccountDto
 @Composable
 fun CardsScreen(
     cardsList: List<AccountDto>,
-    onCardClick: (AccountDto) -> Unit, // <-- Añadido aquí como parámetro
+    onCardClick: (AccountDto) -> Unit,
     isPrivacyActive: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -57,6 +56,14 @@ fun CardsScreen(
             }
         } else {
             items(cardsList) { card ->
+                // 1. Detección dinámica de la moneda y su símbolo real
+                val currencyCode = (card.currencyCode ?: card.currency ?: "ARS").uppercase()
+                val currencySymbol = when (currencyCode) {
+                    "USD", "US$" -> "US$"
+                    "EUR", "€" -> "€"
+                    else -> "$"
+                }
+
                 // Tarjeta visual individual con estilo degradado y clickeable
                 Box(
                     modifier = Modifier
@@ -69,7 +76,7 @@ fun CardsScreen(
                             ),
                             shape = RoundedCornerShape(16.dp)
                         )
-                        .clickable { onCardClick(card) } // <-- Vinculamos el click aquí
+                        .clickable { onCardClick(card) }
                         .padding(20.dp)
                 ) {
                     Column(
@@ -100,7 +107,7 @@ fun CardsScreen(
                                 color = Color(0xFF6366F1).copy(alpha = 0.2f)
                             ) {
                                 Text(
-                                    text = card.currencyCode ?: "ARS",
+                                    text = currencyCode,
                                     fontSize = 10.sp,
                                     color = Color(0xFF818CF8),
                                     fontWeight = FontWeight.Bold,
@@ -109,7 +116,7 @@ fun CardsScreen(
                             }
                         }
 
-                        // Saldo / Resumen actual
+                        // Saldo / Resumen actual con símbolo de moneda correcto
                         Column {
                             Text(
                                 text = "Saldo / Consumo Actual",
@@ -117,25 +124,35 @@ fun CardsScreen(
                                 color = Color(0xFF94A3B8)
                             )
                             Text(
-                                text = maskValue ?: "$ ${String.format("%,.2f", card.balance)}",
+                                text = maskValue ?: "$currencySymbol ${String.format("%,.2f", card.balance)}",
                                 fontSize = 20.sp,
                                 color = if (card.balance < 0) Color(0xFFEF4444) else Color(0xFF10B981),
                                 fontWeight = FontWeight.Black
                             )
                         }
 
-                        // Pie de tarjeta con fechas simuladas
+                        // Pie de tarjeta con fechas reales de cierre y vencimiento
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
                                 Text(text = "CIERRE", fontSize = 8.sp, color = Color(0xFF94A3B8))
-                                Text(text = "28 de Oct", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (card.closing_day != null) "Día ${card.closing_day}" else "No asignado",
+                                    fontSize = 11.sp,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                             Column {
                                 Text(text = "VENCIMIENTO", fontSize = 8.sp, color = Color(0xFF94A3B8))
-                                Text(text = "10 de Nov", fontSize = 11.sp, color = Color(0xFFF59E0B), fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (card.due_day != null) "Día ${card.due_day}" else "No asignado",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFF59E0B),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }

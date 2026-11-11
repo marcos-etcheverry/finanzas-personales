@@ -17,8 +17,8 @@ data class LocalCreditCardProjectionEntity(
 @Entity(tableName = "local_card_details")
 data class LocalCreditCardDetailEntity(
     @PrimaryKey val id: String,
-    val cardUid: String, // Para saber a qué tarjeta pertenece
-    val month: String,   // Para saber de qué período es
+    val cardUid: String,
+    val month: String,
     val installmentNumber: Int,
     val totalInstallments: Int,
     val amount: Double,

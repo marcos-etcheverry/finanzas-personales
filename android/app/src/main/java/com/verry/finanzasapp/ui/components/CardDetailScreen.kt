@@ -16,6 +16,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.verry.finanzasapp.db.AppDatabase
+import com.verry.finanzasapp.db.LocalCreditCardProjectionEntity
+import com.verry.finanzasapp.db.LocalCreditCardDetailEntity
 import com.verry.finanzasapp.network.AccountDto
 import com.verry.finanzasapp.network.CreditCardDetailDto
 import com.verry.finanzasapp.network.CreditCardProjectionDto
@@ -36,6 +39,17 @@ fun CardDetailScreen(
     val scope = rememberCoroutineScope()
     val maskValue = if (isPrivacyActive) "••••••••" else null
 
+    val cardDao = AppDatabase.getDatabase(context).creditCardDao()
+    val cardId = card.uid ?: card.id ?: ""
+
+    // --- DECLARACIÓN GLOBAL DE MONEDA PARA TODA LA PANTALLA ---
+    val currencyCode = (card.currencyCode ?: card.currency ?: "ARS").uppercase()
+    val currencySymbol = when (currencyCode) {
+        "USD", "US$" -> "US$"
+        "EUR", "€" -> "€"
+        else -> "$"
+    }
+
     var projections by remember { mutableStateOf<List<CreditCardProjectionDto>>(emptyList()) }
     var selectedMonthDetails by remember { mutableStateOf<List<CreditCardDetailDto>>(emptyList()) }
     var activeInstallments by remember { mutableStateOf<List<CreditCardDetailDto>>(emptyList()) }
@@ -43,7 +57,7 @@ fun CardDetailScreen(
     var isLoadingDetails by remember { mutableStateOf(false) }
     var isLoadingProjections by remember { mutableStateOf(true) }
 
-    // Estados para el diálogo de pago de resumen (idéntico a la web)
+    // Estados para el diálogo de pago de resumen
     var showPayDialog by remember { mutableStateOf(false) }
     var availableAccounts by remember { mutableStateOf<List<AccountDto>>(emptyList()) }
     var selectedSourceAccount by remember { mutableStateOf<AccountDto?>(null) }
@@ -52,7 +66,7 @@ fun CardDetailScreen(
     var paymentDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var expandedAccountDropdown by remember { mutableStateOf(false) }
 
-    // Cargar proyecciones y planes vigentes de la tarjeta desde el backend
+    // Cargar proyecciones y planes vigentes con soporte Offline (Room Fallback)
     LaunchedEffect(card.uid) {
         isLoadingProjections = true
         try {
@@ -62,17 +76,100 @@ fun CardDetailScreen(
                 it.resolvedCardId == card.uid || it.resolvedCardId == card.id || it.cardUid == card.id
             }
 
+            // Guardar proyecciones en Room para caché offline
+            cardDao.saveProjections(projections.map { p ->
+                LocalCreditCardProjectionEntity(
+                    id = "${p.resolvedCardId ?: p.cardUid}_${p.month}",
+                    cardUid = p.resolvedCardId ?: p.cardUid,
+                    cardTitle = p.cardTitle,
+                    month = p.month,
+                    totalExpense = p.total_expense,
+                    totalIncome = p.total_income,
+                    netTotal = p.net_total
+                )
+            })
+
             val firstMonth = projections.firstOrNull()?.month
             if (firstMonth != null) {
                 val details = apiService.getCreditCardDetails(
-                    cardUid = card.uid ?: card.id ?: "",
+                    cardUid = cardId,
                     month = firstMonth,
                     status = "pending"
                 )
                 activeInstallments = details.filter { (it.total_installments ?: 1) > 1 }
+
+                // Guardar detalles en Room
+                cardDao.saveDetails(details.map { d ->
+                    LocalCreditCardDetailEntity(
+                        id = "${cardId}_${firstMonth}_${d.description}_${d.amount}",
+                        cardUid = cardId,
+                        month = firstMonth,
+                        installmentNumber = d.installment_number ?: 1,
+                        totalInstallments = d.total_installments ?: 1,
+                        amount = d.amount ?: 0.0,
+                        dueDate = d.due_date ?: "",
+                        status = d.status ?: "pending",
+                        purchaseDate = d.purchase_date,
+                        description = d.description,
+                        tagTitle = d.tag_title,
+                        subcategoryTitle = d.subcategory_title,
+                        parentCategoryTitle = d.parent_category_title,
+                        itemType = d.item_type
+                    )
+                })
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            val localAccounts = AppDatabase.getDatabase(context).accountDao().getLocalAccounts()
+            availableAccounts = localAccounts.filter { it.type != "credit_card" && it.uid != cardId }.map { localAcc ->
+                AccountDto(
+                    id = localAcc.uid,
+                    uid = localAcc.uid,
+                    name = localAcc.title,
+                    title = localAcc.title,
+                    type = localAcc.type ?: "cash",
+                    currency = localAcc.currencyCode,
+                    currencyCode = localAcc.currencyCode,
+                    balance = localAcc.balance,
+                    closing_day = localAcc.closing_day, // <-- Usar closing_day
+                    due_day = localAcc.due_day           // <-- Usar due_day
+                )
+            }
+            // MODO OFFLINE: Leer desde Room
+            val localProjections = cardDao.getLocalProjections()
+            projections = localProjections
+                .filter { it.cardUid == cardId }
+                .map { lp ->
+                    CreditCardProjectionDto(
+                        cardUid = lp.cardUid,
+                        cardId = lp.cardUid,
+                        cardTitle = lp.cardTitle,
+                        month = lp.month,
+                        total_expense = lp.totalExpense,
+                        total_income = lp.totalIncome,
+                        net_total = lp.netTotal
+                    )
+                }
+
+            val firstMonth = projections.firstOrNull()?.month
+            if (firstMonth != null) {
+                val localDetails = cardDao.getLocalDetails(cardId, firstMonth)
+                activeInstallments = localDetails.map { ld ->
+                    CreditCardDetailDto(
+                        id = ld.id,
+                        installment_number = ld.installmentNumber,
+                        total_installments = ld.totalInstallments,
+                        amount = ld.amount,
+                        due_date = ld.dueDate,
+                        status = ld.status,
+                        purchase_date = ld.purchaseDate,
+                        description = ld.description,
+                        tag_title = ld.tagTitle,
+                        subcategory_title = ld.subcategoryTitle,
+                        parent_category_title = ld.parentCategoryTitle,
+                        item_type = ld.itemType // <--- PARÁMETRO AÑADIDO
+                    )
+                }.filter { (it.total_installments ?: 1) > 1 }
+            }
         } finally {
             isLoadingProjections = false
         }
@@ -84,21 +181,57 @@ fun CardDetailScreen(
             selectedMonthTitle = month
             try {
                 val apiService = NetworkModule.provideApiService(context)
-                selectedMonthDetails = apiService.getCreditCardDetails(
-                    cardUid = card.uid ?: card.id ?: "",
+                val details = apiService.getCreditCardDetails(
+                    cardUid = cardId,
                     month = month,
                     status = "pending"
                 )
+                selectedMonthDetails = details
+
+                // Guardar en caché local
+                cardDao.saveDetails(details.map { d ->
+                    LocalCreditCardDetailEntity(
+                        id = "${cardId}_${month}_${d.description}_${d.amount}",
+                        cardUid = cardId,
+                        month = month,
+                        installmentNumber = d.installment_number ?: 1,
+                        totalInstallments = d.total_installments ?: 1,
+                        amount = d.amount ?: 0.0,
+                        dueDate = d.due_date ?: "",
+                        status = d.status ?: "pending",
+                        purchaseDate = d.purchase_date,
+                        description = d.description,
+                        tagTitle = d.tag_title,
+                        subcategoryTitle = d.subcategory_title,
+                        parentCategoryTitle = d.parent_category_title,
+                        itemType = d.item_type
+                    )
+                })
             } catch (e: Exception) {
-                e.printStackTrace()
-                selectedMonthDetails = emptyList()
+                // MODO OFFLINE: Leer detalles del mes desde Room
+                val localDetails = cardDao.getLocalDetails(cardId, month)
+                selectedMonthDetails = localDetails.map { ld ->
+                    CreditCardDetailDto(
+                        id = ld.id,
+                        installment_number = ld.installmentNumber,
+                        total_installments = ld.totalInstallments,
+                        amount = ld.amount,
+                        due_date = ld.dueDate,
+                        status = ld.status,
+                        purchase_date = ld.purchaseDate,
+                        description = ld.description,
+                        tag_title = ld.tagTitle,
+                        subcategory_title = ld.subcategoryTitle,
+                        parent_category_title = ld.parentCategoryTitle,
+                        item_type = ld.itemType // <--- PARÁMETRO AÑADIDO
+                    )
+                }
             } finally {
                 isLoadingDetails = false
             }
         }
     }
 
-    // Lógica para abrir el modal filtrando cuentas cash/activos (excluyendo tarjetas de crédito)
     fun openPaymentDialog() {
         scope.launch {
             try {
@@ -117,7 +250,26 @@ fun CardDetailScreen(
                 paymentDate = LocalDate.now().toString()
                 showPayDialog = true
             } catch (e: Exception) {
-                e.printStackTrace()
+                // Si está offline al intentar pagar, usamos cuentas locales de Room
+                val localAccounts = AppDatabase.getDatabase(context).accountDao().getLocalAccounts()
+                availableAccounts = localAccounts.filter { it.type != "credit_card" && it.uid != cardId }.map { localAcc ->
+                    AccountDto(
+                        id = localAcc.uid,
+                        uid = localAcc.uid,
+                        name = localAcc.title,
+                        title = localAcc.title,
+                        type = localAcc.type ?: "cash",
+                        currency = localAcc.currencyCode,
+                        currencyCode = localAcc.currencyCode,
+                        balance = localAcc.balance,
+                        closing_day = localAcc.closing_day, // <-- Usar closing_day
+                        due_day = localAcc.due_day           // <-- Usar due_day
+                    )
+                }
+                if (availableAccounts.isNotEmpty()) {
+                    selectedSourceAccount = availableAccounts.first()
+                }
+                showPayDialog = true
             }
         }
     }
@@ -134,14 +286,13 @@ fun CardDetailScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Botón volver
             item {
                 TextButton(onClick = onBackClick, contentPadding = PaddingValues(0.dp)) {
                     Text(text = "← Volver a Tarjetas", color = Color(0xFF3B82F6), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
-            // 1. TARJETA VISUAL DE CRÉDITO PRINCIPAL
+            // 1. TARJETA VISUAL
             item {
                 Box(
                     modifier = Modifier
@@ -185,19 +336,20 @@ fun CardDetailScreen(
                             verticalAlignment = Alignment.Bottom
                         ) {
                             Column {
+                                android.util.Log.d("TARJETA_DEBUG", "Tarjeta recibida: ${card.title} | closing_day: ${card.closing_day} | due_day: ${card.due_day}")
                                 Text(text = "CIERRE", fontSize = 9.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
-                                Text(text = "Día ${card.closing_day ?: 28}", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(text = "Día ${card.closing_day ?:card.closingDay ?: 28}", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(text = "VENCIMIENTO", fontSize = 9.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
-                                Text(text = "Día ${card.due_day ?: 10}", fontSize = 12.sp, color = Color(0xFFF59E0B), fontWeight = FontWeight.Bold)
+                                Text(text = "Día ${card.due_day ?:card.dueDay ?: 19}", fontSize = 12.sp, color = Color(0xFFF59E0B), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
 
-            // 2. TARJETAS DE ESTADO RESUMIDAS + ACCIÓN DE PAGO
+            // 2. RESUMEN ACTUAL Y FUTURO
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -210,7 +362,7 @@ fun CardDetailScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(text = "RESUMEN ACTUAL", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
-                            val currentTotalText = maskValue ?: "$ ${String.format("%,.2f", currentTotal)}"
+                            val currentTotalText = maskValue ?: "$currencySymbol ${String.format("%,.2f", currentTotal)}"
                             Text(text = currentTotalText, fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color(0xFFEF4444))
 
                             Button(
@@ -232,7 +384,7 @@ fun CardDetailScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(text = "CUOTAS FUTURAS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
-                            val futureTotalText = maskValue ?: "$ ${String.format("%,.2f", futureTotal)}"
+                            val futureTotalText = maskValue ?: "$currencySymbol ${String.format("%,.2f", futureTotal)}"
                             Text(text = futureTotalText, fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color(0xFFF59E0B))
                             Text(text = "Próximos meses", fontSize = 9.sp, color = Color(0xFF94A3B8))
                         }
@@ -268,7 +420,7 @@ fun CardDetailScreen(
                         } else {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 projections.take(3).forEach { proj ->
-                                    val formattedAmount = maskValue ?: "$ ${String.format("%,.2f", proj.net_total ?: 0.0)}"
+                                    val formattedAmount = maskValue ?: "$currencySymbol ${String.format("%,.2f", proj.net_total ?: 0.0)}"
                                     Card(
                                         colors = CardDefaults.cardColors(containerColor = Color(0xFF090D16)),
                                         border = BorderStroke(1.dp, Color(0xFF232F48)),
@@ -291,7 +443,7 @@ fun CardDetailScreen(
                 }
             }
 
-            // 4. DETALLE DE CONSUMOS DEL PERÍODO SELECCIONADO
+            // 4. DETALLE DE CONSUMOS DEL PERÍODO
             if (selectedMonthTitle != null) {
                 item {
                     Card(
@@ -331,7 +483,7 @@ fun CardDetailScreen(
                                             Text(text = detail.description ?: "Gasto", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                                             Text(text = "${detail.parent_category_title ?: ""} • Cuota ${detail.installment_number}/${detail.total_installments}", fontSize = 10.sp, color = Color(0xFF94A3B8))
                                         }
-                                        Text(text = "$ ${String.format("%,.2f", detail.amount ?: 0.0)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                                        Text(text = "$currencySymbol ${String.format("%,.2f", detail.amount ?: 0.0)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
                                     }
                                 }
                             }
@@ -340,7 +492,7 @@ fun CardDetailScreen(
                 }
             }
 
-            // 5. PLANES VIGENTES EN CUOTAS
+            // 5. PLANES VIGENTES
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
@@ -370,7 +522,7 @@ fun CardDetailScreen(
                                             Text(text = item.description ?: "Compra", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                                             Text(text = "${card.title ?: card.name ?: "Tarjeta"} • Cuota ${item.installment_number} de ${item.total_installments}", fontSize = 10.sp, color = Color(0xFF94A3B8))
                                         }
-                                        Text(text = "$ ${String.format("%,.2f", item.amount ?: 0.0)} / mes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                                        Text(text = "$currencySymbol ${String.format("%,.2f", item.amount ?: 0.0)} / mes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
                                     }
                                 }
                             }
@@ -380,7 +532,7 @@ fun CardDetailScreen(
             }
         }
 
-        // MODAL DE PAGO DE RESUMEN (IDÉNTICO AL DE LA WEB)
+        // MODAL DE PAGO
         if (showPayDialog) {
             AlertDialog(
                 onDismissRequest = { showPayDialog = false },
@@ -391,9 +543,8 @@ fun CardDetailScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(text = "Período del Resumen: ${currentMonthProjection?.month ?: "Actual"}", fontSize = 12.sp, color = Color(0xFF94A3B8))
-                        Text(text = "Monto Total: $ ${String.format("%,.2f", currentTotal)}", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF34D399))
+                        Text(text = "Monto Total: $currencySymbol ${String.format("%,.2f", currentTotal)}", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF34D399))
 
-                        // Campo Fecha de Pago (Editable, por defecto hoy YYYY-MM-DD)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(text = "Fecha de Pago:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                             OutlinedTextField(
@@ -410,7 +561,6 @@ fun CardDetailScreen(
                             )
                         }
 
-                        // Selector de cuenta de origen (Cash/Activo)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(text = "Pagar desde (Cuenta Origen):", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
 
@@ -452,41 +602,129 @@ fun CardDetailScreen(
                             scope.launch {
                                 isPaying = true
                                 try {
-                                    val apiService = NetworkModule.provideApiService(context)
                                     val sourceUid = selectedSourceAccount?.uid ?: selectedSourceAccount?.id
+                                    val monthStr = currentMonthProjection?.month ?: ""
+                                    val amountToPay = currentTotal
 
-                                    if (sourceUid != null && currentTotal > 0) {
-                                        // 1. Registrar la transferencia de pago en el backend usando la fecha seleccionada
-                                        apiService.createTransfer(
-                                            TransferRequest(
-                                                fromAccountUid = sourceUid,
-                                                toAccountUid = card.uid ?: card.id ?: "",
-                                                fromAmount = currentTotal,
-                                                toAmount = currentTotal,
-                                                comment = "Pago de resumen ${currentMonthProjection?.month ?: ""}",
+                                    if (sourceUid != null && amountToPay > 0 && monthStr.isNotBlank()) {
+                                        // --- OBTENCIÓN DE DAOS DESDE LA BASE DE DATOS ---
+                                        val db = AppDatabase.getDatabase(context)
+                                        val pendingDao = db.pendingTransactionDao()
+                                        val accountDao = db.accountDao()
+                                        val transactionDao = db.transactionDao()
+                                        val cardDao = db.creditCardDao()
+
+                                        // 1. Guardar en la cola de pendientes para la sincronización posterior
+                                        pendingDao.insertTransaction(
+                                            com.verry.finanzasapp.db.PendingTransactionEntity(
+                                                type = "PAY_CREDIT_CARD",
+                                                accountUid = sourceUid,        // Cuenta pagadora (origen)
+                                                targetAccountUid = cardId,     // Tarjeta de crédito (destino)
+                                                amount = amountToPay,
+                                                comment = monthStr,            // Guardamos el mes "YYYY-MM" en comment
                                                 date = paymentDate
                                             )
                                         )
 
-                                        // 2. Liquidar las cuotas del período
-                                        apiService.settleCreditCardPeriod(
-                                            SettleRequest(
-                                                month = currentMonthProjection?.month ?: "",
-                                                card_uid = card.uid ?: card.id ?: ""
+                                        // 2. Descontar el dinero localmente de la cuenta pagadora Y actualizar la tarjeta
+                                        val localAccounts = accountDao.getLocalAccounts()
+
+                                        val updatedAccounts = localAccounts.map { acc ->
+                                            when (acc.uid) {
+                                                sourceUid -> {
+                                                    // Descontar de la cuenta de origen
+                                                    val newBalance = acc.balance - amountToPay
+                                                    // Actualizar también el objeto visual de la cuenta seleccionada si coincide
+                                                    selectedSourceAccount = selectedSourceAccount?.copy(balance = newBalance)
+                                                    acc.copy(balance = newBalance)
+                                                }
+                                                cardId -> {
+                                                    // Acreditar (reducir deuda) en la tarjeta de crédito: saldo negativo + pago
+                                                    val newCardBalance = acc.balance + amountToPay
+                                                    acc.copy(balance = newCardBalance)
+                                                }
+                                                else -> acc
+                                            }
+                                        }
+                                        accountDao.saveAccounts(updatedAccounts)
+
+                                        // 3. Marcar las cuotas locales de la tarjeta como 'paid'
+                                        cardDao.markInstallmentsAsPaid(cardUid = cardId, month = monthStr)
+
+                                        // 4. Actualizar la proyección local del mes a 0.0 (SIN eliminarla de la lista)
+                                        val currentLocalProjections = cardDao.getLocalProjections()
+                                        val updatedLocalProjections = currentLocalProjections.map { lp ->
+                                            if (lp.cardUid == cardId && lp.month == monthStr) {
+                                                lp.copy(totalExpense = 0.0, netTotal = 0.0)
+                                            } else {
+                                                lp
+                                            }
+                                        }
+
+                                        cardDao.saveProjections(updatedLocalProjections)
+
+                                        // 5. Registrar la transacción visible de salida en la cuenta pagadora
+                                        val txUid = "local_pay_cc_${System.currentTimeMillis()}"
+                                        transactionDao.saveTransactions(
+                                            listOf(
+                                                com.verry.finanzasapp.db.LocalTransactionEntity(
+                                                    uid = txUid,
+                                                    type = "EXPENSE",
+                                                    accountUid = sourceUid,
+                                                    categoryUid = null,
+                                                    tag = "Pago Tarjeta",
+                                                    amount = amountToPay,
+                                                    date = paymentDate,
+                                                    comment = "Pago Resumen ${card.title ?: card.name} ($monthStr)",
+                                                    accountTitle = selectedSourceAccount?.title ?: selectedSourceAccount?.name ?: "Cuenta",
+                                                    categoryTitle = "Tarjeta de Crédito"
+                                                )
                                             )
                                         )
 
-                                        paymentStatusMessage = "¡Resumen pagado y liquidado con éxito!"
+                                        paymentStatusMessage = "¡Resumen $monthStr pagado localmente con éxito!"
 
-                                        // Refrescar proyecciones locales
-                                        val allProjections = apiService.getCreditCardProjections()
-                                        projections = allProjections.filter {
-                                            it.resolvedCardId == card.uid || it.resolvedCardId == card.id || it.cardUid == card.id
+                                        // Refrescar al instante la lista de proyecciones en pantalla
+                                        projections = updatedLocalProjections.map { lp ->
+                                            CreditCardProjectionDto(
+                                                cardUid = lp.cardUid,
+                                                cardId = lp.cardUid,
+                                                cardTitle = lp.cardTitle,
+                                                month = lp.month,
+                                                total_expense = lp.totalExpense,
+                                                total_income = lp.totalIncome,
+                                                net_total =  lp.netTotal
+                                            )
+                                        }
+
+                                        // 6. Intentar sincronización en segundo plano con el backend (si hay red)
+                                        scope.launch {
+                                            try {
+                                                val apiService = NetworkModule.provideApiService(context)
+                                                apiService.createTransfer(
+                                                    TransferRequest(
+                                                        fromAccountUid = sourceUid,
+                                                        toAccountUid = cardId,
+                                                        fromAmount = amountToPay,
+                                                        toAmount = amountToPay,
+                                                        comment = "Pago de resumen $monthStr",
+                                                        date = paymentDate
+                                                    )
+                                                )
+                                                apiService.settleCreditCard(
+                                                    SettleRequest(
+                                                        month = monthStr,
+                                                        card_uid = cardId
+                                                    )
+                                                )
+                                            } catch (syncEx: Exception) {
+                                                android.util.Log.d("FINANZAS_DEBUG", "Sincronización de pago diferida: ${syncEx.message}")
+                                            }
                                         }
                                     }
                                 } catch (e: Exception) {
                                     e.printStackTrace()
-                                    paymentStatusMessage = "Error al procesar el pago: ${e.message}"
+                                    paymentStatusMessage = "Error al procesar el pago local: ${e.message}"
                                 } finally {
                                     isPaying = false
                                     showPayDialog = false

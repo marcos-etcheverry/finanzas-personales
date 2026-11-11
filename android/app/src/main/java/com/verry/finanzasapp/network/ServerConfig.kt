@@ -9,6 +9,7 @@ object ServerConfig {
 
     // IP por defecto actual de tu notebook
     private const val DEFAULT_URL = "http://192.168.68.51:3000"
+    //private const val DEFAULT_URL = "http://192.168.68.55:3000"
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)

@@ -68,6 +68,7 @@ private fun AccountCard(
             )
 
             Text(
+               // text = "$currencySymbol ${String.format("%,.2f", account.balance)}",
                 text = "$currencySymbol ${String.format("%,.2f", account.balance)}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Black,
