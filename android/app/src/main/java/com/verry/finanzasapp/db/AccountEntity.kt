@@ -13,5 +13,8 @@ data class AccountEntity(
     val currencyCode: String?,
     val balance: Double,
     val closing_day: Int? = null,
-    val due_day: Int? = null
+    val due_day: Int? = null,
+    val icon: String? = null,
+    val color: String? = null,
+    val position: Int = 0
 )

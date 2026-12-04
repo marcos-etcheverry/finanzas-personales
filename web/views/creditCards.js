@@ -1,71 +1,26 @@
 export async function render() {
     const container = document.getElementById('app-view');
-    
+
     container.innerHTML = `
         <div class="view-card" style="display: flex; flex-direction: column; gap: 1.5rem;">
             <!-- CABECERA PRINCIPAL -->
-            <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.6); padding: 1.25rem 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); backdrop-filter: blur(8px);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; background: rgba(15, 23, 42, 0.6); padding: 1.25rem 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); backdrop-filter: blur(8px);">
                 <div>
                     <h2 style="margin: 0; font-size: 1.4rem; display: flex; align-items: center; gap: 0.5rem;">
                         💳 Tarjetas & Proyección de Cuotas
                     </h2>
                     <p style="margin: 0.25rem 0 0 0; color: var(--text-muted); font-size: 0.85rem;">
-                        Gestión centralizada de límites, fechas de cierre, resúmenes y compromisos futuros.
+                        Gestión centralizada de límites, fechas de cierre, resúmenes y compromisos futuros. Arrastrá tarjetas para ordenar.
                     </p>
                 </div>
-                <button id="btn-nueva-tarjeta" style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: white; border: none; padding: 0.65rem 1.25rem; border-radius: var(--radius); cursor: pointer; font-weight: 600; font-size: 0.85rem; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); transition: all 0.2s ease;">
+                <button id="btn-nueva-tarjeta" type="button" style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: white; border: none; padding: 0.65rem 1.25rem; border-radius: var(--radius); cursor: pointer; font-weight: 600; font-size: 0.85rem; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); transition: all 0.2s ease;">
                     + Nueva Tarjeta
                 </button>
             </div>
 
-            <!-- FORMULARIO CREACIÓN / EDICIÓN -->
-            <div id="card-form-container" style="display: none; background: rgba(15, 23, 42, 0.9); border: 1px solid #3b82f6; border-radius: var(--radius); padding: 1.5rem; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
-                <h3 id="form-title" style="margin-top: 0; margin-bottom: 1rem; font-size: 1.1rem; color: #60a5fa; display: flex; align-items: center; gap: 0.5rem;">
-                    ⚙️ Configuración de Tarjeta
-                </h3>
-                <form id="card-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: end;">
-                    <input type="hidden" id="card-id">
-                    
-                    <div>
-                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Nombre Tarjeta</label>
-                        <input type="text" id="card-name" required placeholder="Ej. Visa Galicia" style="width: 100%; padding: 0.6rem; background: var(--bg-primary); border: 1px solid var(--border); color: var(--text-main); border-radius: 6px;">
-                    </div>
+            <!-- PANEL INLINE DE CREACIÓN / EDICIÓN DE TARJETA -->
+            <div id="card-form-container" style="display: none;"></div>
 
-                    <div>
-                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Moneda</label>
-                        <select id="card-currency" style="width: 100%; padding: 0.6rem; background: var(--bg-primary); border: 1px solid var(--border); color: var(--text-main); border-radius: 6px;">
-                            <option value="ARS" selected>ARS ($)</option>
-                            <option value="USD">USD (US$)</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Día de Cierre</label>
-                        <input type="number" id="card-closing" min="1" max="31" placeholder="Ej. 22" style="width: 100%; padding: 0.6rem; background: var(--bg-primary); border: 1px solid var(--border); color: var(--text-main); border-radius: 6px;">
-                    </div>
-
-                    <div>
-                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Día de Vencimiento</label>
-                        <input type="number" id="card-due" min="1" max="31" placeholder="Ej. 3" style="width: 100%; padding: 0.6rem; background: var(--bg-primary); border: 1px solid var(--border); color: var(--text-main); border-radius: 6px;">
-                    </div>
-
-                    <div>
-                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Color Distintivo</label>
-                        <input type="color" id="card-color" value="#3b82f6" style="width: 100%; height: 38px; padding: 2px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;">
-                    </div>
-
-                    <div>
-                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Logotipo</label>
-                        <input type="file" id="card-image-file" accept="image/*" style="width: 100%; padding: 0.4rem; background: var(--bg-primary); border: 1px solid var(--border); color: var(--text-main); border-radius: 6px;">
-                    </div>
-
-                    <div style="grid-column: 1 / -1; display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.5rem;">
-                        <button type="button" id="btn-cancelar" style="background: #475569; color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer;">Cancelar</button>
-                        <button type="submit" id="btn-submit-card" style="background: #10b981; color: white; border: none; padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; font-weight: 600;">Guardar Tarjeta</button>
-                    </div>
-                </form>
-            </div>
-            
             <!-- TARJETAS ACTIVAS -->
             <div>
                 <h3 style="font-size: 1rem; color: var(--text-muted); margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">Mis Tarjetas</h3>
@@ -191,76 +146,402 @@ function configurarColapsableHistorial() {
 }
 
 let cachedCreditCards = [];
+let draggedCardUid = null;
+
+// Estado inline del formulario de tarjeta
+let cardFormMode = null; // null | 'create' | 'edit'
+let cardFormData = {
+    id: '',
+    name: '',
+    currency: 'ARS',
+    closing_day: '',
+    due_day: '',
+    color: '#3b82f6',
+    existingIcon: ''
+};
+let pendingCardImageBase64 = null;
+let pendingCardImageName = null;
+let pendingCardPreviewUrl = null;
+
+function clearPendingCardMedia() {
+    pendingCardImageBase64 = null;
+    pendingCardImageName = null;
+    pendingCardPreviewUrl = null;
+}
+
+function renderCardLogoPreview(source, sizePx = 72) {
+    if (!source) {
+        return `<span style="font-size: 1.8rem; line-height: 1; pointer-events: none;">💳</span>`;
+    }
+    const src = source.startsWith('http') || source.startsWith('/') || source.startsWith('data:')
+        ? source
+        : `http://localhost:3000/${source}`;
+    return `<img src="${src}" alt="Logo tarjeta" draggable="false" style="width: ${sizePx}px; height: ${sizePx}px; object-fit: cover; border-radius: 10px; display: block; pointer-events: none;" />`;
+}
+
+function renderInlineCardForm() {
+    const container = document.getElementById('card-form-container');
+    if (!container) return;
+
+    if (!cardFormMode) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+
+    const isEdit = cardFormMode === 'edit';
+    const accentBorder = isEdit ? '#3b82f6' : '#10b981';
+    const activePreview = pendingCardPreviewUrl || cardFormData.existingIcon;
+
+    container.style.display = 'block';
+    container.innerHTML = `
+        <div style="background: rgba(15, 23, 42, 0.88); border: 1px solid ${accentBorder}; border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 8px 28px rgba(0,0,0,0.35);">
+            <form id="cc-inline-form" style="display: flex; flex-direction: column; gap: 0.9rem;">
+                <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                    <input type="file" id="cc-inline-img-input" accept="image/*" style="display: none;">
+                    <button id="btn-pick-cc-img" type="button" title="Tocá para elegir o cambiar logotipo" style="
+                        width: 72px;
+                        height: 72px;
+                        padding: 0;
+                        border-radius: 12px;
+                        border: 2px dashed ${accentBorder};
+                        background: rgba(255,255,255,0.03);
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        cursor: pointer;
+                        overflow: hidden;
+                        flex-shrink: 0;
+                    ">
+                        ${renderCardLogoPreview(activePreview, 72)}
+                    </button>
+
+                    <div style="flex: 1; min-width: 210px;">
+                        <label style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem;">
+                            ${isEdit ? `Editando tarjeta (tocá el cuadro para cambiar logotipo)` : `Nueva tarjeta (tocá el cuadro para elegir logotipo)`}
+                        </label>
+                        <input type="text" id="cc-inline-name" value="${cardFormData.name}" required placeholder="Ej. Visa Galicia" style="width: 100%; padding: 0.5rem 0.65rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-main); font-size: 1rem;">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem;">Moneda</label>
+                        <select id="cc-inline-currency" style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-main);">
+                            <option value="ARS" ${cardFormData.currency === 'ARS' ? 'selected' : ''}>ARS ($)</option>
+                            <option value="USD" ${cardFormData.currency === 'USD' ? 'selected' : ''}>USD (US$)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem;">Día de Cierre</label>
+                        <input type="number" id="cc-inline-closing" min="1" max="31" value="${cardFormData.closing_day}" placeholder="Ej. 22" style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-main);">
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem;">Día de Vencimiento</label>
+                        <input type="number" id="cc-inline-due" min="1" max="31" value="${cardFormData.due_day}" placeholder="Ej. 3" style="width: 100%; padding: 0.5rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-main);">
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem;">Color Distintivo</label>
+                        <input type="color" id="cc-inline-color" value="${cardFormData.color}" style="width: 100%; height: 38px; padding: 2px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-primary); cursor: pointer;">
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem;">
+                    <button type="submit" style="background: #10b981; color: white; border: none; padding: 0.45rem 0.95rem; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                        ${isEdit ? 'Actualizar Tarjeta' : 'Guardar Tarjeta'}
+                    </button>
+                    <button id="btn-cancel-cc-inline" type="button" style="background: #64748b; color: white; border: none; padding: 0.45rem 0.95rem; border-radius: 6px; cursor: pointer;">
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    `;
+
+    syncCardFormEvents();
+}
+
+function syncCardFormDraft() {
+    const nameEl = document.getElementById('cc-inline-name');
+    const currEl = document.getElementById('cc-inline-currency');
+    const closeEl = document.getElementById('cc-inline-closing');
+    const dueEl = document.getElementById('cc-inline-due');
+    const colorEl = document.getElementById('cc-inline-color');
+
+    if (nameEl) cardFormData.name = nameEl.value;
+    if (currEl) cardFormData.currency = currEl.value;
+    if (closeEl) cardFormData.closing_day = closeEl.value;
+    if (dueEl) cardFormData.due_day = dueEl.value;
+    if (colorEl) cardFormData.color = colorEl.value;
+}
+
+function syncCardFormEvents() {
+    const btnPick = document.getElementById('btn-pick-cc-img');
+    const inputFile = document.getElementById('cc-inline-img-input');
+    const btnCancel = document.getElementById('btn-cancel-cc-inline');
+    const form = document.getElementById('cc-inline-form');
+
+    if (btnPick && inputFile) {
+        btnPick.onclick = () => {
+            syncCardFormDraft();
+            inputFile.click();
+        };
+        inputFile.onchange = async () => {
+            const file = inputFile.files && inputFile.files[0];
+            if (!file) return;
+            syncCardFormDraft();
+            pendingCardImageName = file.name;
+            pendingCardImageBase64 = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = err => reject(err);
+                reader.readAsDataURL(file);
+            });
+            pendingCardPreviewUrl = pendingCardImageBase64;
+            renderInlineCardForm();
+        };
+    }
+
+    if (btnCancel) {
+        btnCancel.onclick = () => {
+            cardFormMode = null;
+            clearPendingCardMedia();
+            renderInlineCardForm();
+        };
+    }
+
+    if (form) {
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            syncCardFormDraft();
+
+            const name = cardFormData.name.trim();
+            const currency = cardFormData.currency;
+            const closing_day = parseInt(cardFormData.closing_day, 10) || null;
+            const due_day = parseInt(cardFormData.due_day, 10) || null;
+            const color = cardFormData.color;
+
+            const isEdit = cardFormMode === 'edit' && cardFormData.id;
+            const method = isEdit ? 'PUT' : 'POST';
+            const url = isEdit
+                ? `http://localhost:3000/api/accounts/${cardFormData.id}`
+                : 'http://localhost:3000/api/accounts';
+
+            try {
+                const res = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name,
+                        type: 'credit_card',
+                        balance: 0,
+                        currency,
+                        closing_day,
+                        due_day,
+                        color,
+                        ...(pendingCardImageBase64 ? {
+                            imageBase64: pendingCardImageBase64,
+                            imageName: pendingCardImageName
+                        } : {})
+                    })
+                });
+
+                if (!res.ok) throw new Error('Error al guardar la tarjeta');
+
+                cardFormMode = null;
+                clearPendingCardMedia();
+                renderInlineCardForm();
+                await loadCards();
+                await loadProjections();
+                await loadHistory();
+            } catch (err) {
+                alert(`Error: ${err.message}`);
+            }
+        };
+    }
+}
+
+function sortCardsInMemory() {
+    cachedCreditCards.sort((a, b) => {
+        const posA = Number.isFinite(Number(a.position)) ? Number(a.position) : 999999;
+        const posB = Number.isFinite(Number(b.position)) ? Number(b.position) : 999999;
+        if (posA !== posB) return posA - posB;
+        return String(a.name || a.title || '').localeCompare(String(b.name || b.title || ''));
+    });
+}
+
+async function reorderCreditCards(sourceUid, targetUid) {
+    if (!sourceUid || !targetUid || sourceUid === targetUid) return;
+
+    const getUid = c => c.id || c.uid;
+    const fromIdx = cachedCreditCards.findIndex(c => getUid(c) === sourceUid);
+    const toIdx = cachedCreditCards.findIndex(c => getUid(c) === targetUid);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const reordered = [...cachedCreditCards];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+
+    const updates = reordered.map((card, idx) => {
+        const newPos = idx + 1;
+        card.position = newPos;
+        return { uid: getUid(card), position: newPos };
+    });
+
+    cachedCreditCards = reordered;
+    renderCardsGrid();
+
+    try {
+        for (const item of updates) {
+            const res = await fetch(`http://localhost:3000/api/accounts/${item.uid}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ position: item.position })
+            });
+            if (!res.ok) throw new Error('No se pudo guardar el nuevo orden');
+        }
+    } catch (err) {
+        alert(`Error al reordenar tarjetas: ${err.message}`);
+        await loadCards();
+    }
+}
+
+function renderCardsGrid() {
+    const contentDiv = document.getElementById('cards-content');
+    const selectFilter = document.getElementById('filter-history-card');
+
+    if (cachedCreditCards.length === 0) {
+        contentDiv.innerHTML = `<p class="loading">No hay tarjetas registradas todavía.</p>`;
+        if (selectFilter) selectFilter.innerHTML = `<option value="">Sin tarjetas</option>`;
+        return;
+    }
+
+    const prevFilterVal = selectFilter ? selectFilter.value : '';
+    let filterOptions = '<option value="">Todas las tarjetas</option>';
+    cachedCreditCards.forEach(card => {
+        const cardId = card.id || card.uid;
+        const cardName = card.name || card.title || 'Tarjeta';
+        filterOptions += `<option value="${cardId}" ${prevFilterVal === cardId ? 'selected' : ''}>${cardName}</option>`;
+    });
+    if (selectFilter) {
+        selectFilter.innerHTML = filterOptions;
+        selectFilter.onchange = () => loadHistory();
+    }
+
+    let html = `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem;">`;
+    cachedCreditCards.forEach((card, index) => {
+        const cardId = card.id || card.uid;
+        const cardName = card.name || card.title || 'Tarjeta sin nombre';
+        const closing = card.closing_day || 'N/A';
+        const due = card.due_day || 'N/A';
+        const cardColor = card.color || '#3b82f6';
+        const cardIcon = card.icon || '';
+        const cardPosition = card.position !== undefined ? card.position : index + 1;
+        const cardCurrency = card.currencyCode || card.currency || 'ARS';
+
+        let iconHtml = `<span style="font-size: 1.2rem; pointer-events: none;">💳</span>`;
+        if (cardIcon && cardIcon.startsWith('uploads/')) {
+            iconHtml = `<img src="http://localhost:3000/${cardIcon}" draggable="false" style="width: 42px; height: 42px; object-fit: cover; border-radius: 8px; display: block; pointer-events: none;" alt="Logo">`;
+        }
+
+        html += `
+            <div class="cc-compact-card" data-uid="${cardId}" draggable="true" title="Arrastrá para ordenar" style="
+                border-left: 4px solid ${cardColor};
+                border: 1px solid var(--border);
+                border-left-width: 4px;
+                border-left-color: ${cardColor};
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                gap: 0.65rem;
+                background: rgba(15, 23, 42, 0.72);
+                border-radius: 12px;
+                padding: 0.85rem 1rem;
+                cursor: grab;
+                transition: transform 0.14s ease, opacity 0.14s ease;
+            ">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; pointer-events: none;">
+                    <div style="display: flex; align-items: center; gap: 0.65rem; min-width: 0;">
+                        <div style="width: 42px; height: 42px; border-radius: 8px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;">
+                            ${iconHtml}
+                        </div>
+                        <div style="min-width: 0;">
+                            <div style="font-weight: 700; font-size: 0.98rem; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${cardName}</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.1rem;">
+                                #${cardPosition} • ${cardCurrency} • Cierre: <strong style="color: #cbd5e1;">${closing}</strong> | Venc.: <strong style="color: #cbd5e1;">${due}</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <span style="font-size: 0.78rem; color: var(--text-muted); opacity: 0.7;">⋮⋮</span>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn-editar-tarjeta" data-id="${cardId}" style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); padding: 0.35rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.78rem; flex: 1;">Editar</button>
+                    <button class="btn-eliminar-tarjeta" data-id="${cardId}" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); padding: 0.35rem 0.75rem; border-radius: 6px; cursor: pointer; font-size: 0.78rem;">Eliminar</button>
+                </div>
+            </div>
+        `;
+    });
+    html += `</div>`;
+    contentDiv.innerHTML = html;
+
+    document.querySelectorAll('.cc-compact-card').forEach(cardEl => {
+        const uid = cardEl.getAttribute('data-uid');
+
+        cardEl.ondragstart = (e) => {
+            draggedCardUid = uid;
+            cardEl.style.opacity = '0.45';
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', uid);
+            }
+        };
+
+        cardEl.ondragend = () => {
+            draggedCardUid = null;
+            cardEl.style.opacity = '1';
+            document.querySelectorAll('.cc-compact-card').forEach(el => {
+                el.style.boxShadow = 'none';
+            });
+        };
+
+        cardEl.ondragover = (e) => {
+            if (!draggedCardUid || draggedCardUid === uid) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            cardEl.style.boxShadow = '0 0 0 2px #10b981';
+        };
+
+        cardEl.ondragleave = () => {
+            cardEl.style.boxShadow = 'none';
+        };
+
+        cardEl.ondrop = async (e) => {
+            e.preventDefault();
+            cardEl.style.boxShadow = 'none';
+            const sourceUid = draggedCardUid || (e.dataTransfer ? e.dataTransfer.getData('text/plain') : null);
+            draggedCardUid = null;
+            if (sourceUid && sourceUid !== uid) {
+                await reorderCreditCards(sourceUid, uid);
+            }
+        };
+    });
+
+    vincularAccionesTarjetas();
+}
 
 async function loadCards() {
     const contentDiv = document.getElementById('cards-content');
-    const selectFilter = document.getElementById('filter-history-card');
 
     try {
         const res = await fetch('http://localhost:3000/api/credit-cards');
         if (!res.ok) throw new Error('Error al cargar tarjetas');
         cachedCreditCards = await res.json();
-
-        if (cachedCreditCards.length === 0) {
-            contentDiv.innerHTML = `<p class="loading">No hay tarjetas registradas todavía.</p>`;
-            if (selectFilter) selectFilter.innerHTML = `<option value="">Sin tarjetas</option>`;
-            return;
-        }
-
-        let filterOptions = '<option value="">Todas las tarjetas</option>';
-        cachedCreditCards.forEach(card => {
-            const cardId = card.id || card.uid;
-            const cardName = card.name || card.title || 'Tarjeta';
-            filterOptions += `<option value="${cardId}">${cardName}</option>`;
-        });
-        if (selectFilter) {
-            selectFilter.innerHTML = filterOptions;
-            selectFilter.onchange = () => loadHistory();
-        }
-
-        let html = `<div class="metrics-grid">`;
-        cachedCreditCards.forEach((card, index) => {
-            const cardId = card.id || card.uid;
-            const cardName = card.name || card.title || 'Tarjeta sin nombre';
-            const closing = card.closing_day || 'N/A';
-            const due = card.due_day || 'N/A';
-            const cardColor = card.color || '#3b82f6';
-            const cardIcon = card.icon || '';
-            const cardPosition = card.position !== undefined ? card.position : index + 1;
-            const cardCurrency = card.currencyCode || card.currency || 'ARS';
-            
-            let iconHtml = `<span style="font-size: 1.2rem;">💳</span>`;
-            if (cardIcon && cardIcon.startsWith('uploads/')) {
-                iconHtml = `<img src="http://localhost:3000/${cardIcon}" style="width: 100px; height: 70px; object-fit: cover; border-radius: 6px;" alt="Logo">`;
-            }
-
-            html += `
-                <div class="metric-box" style="border-left: 4px solid ${cardColor}; display: flex; flex-direction: column; justify-content: space-between; background: rgba(30, 41, 59, 0.5); border-radius: var(--radius); padding: 1.2rem;">
-                    <div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                ${iconHtml}
-                                <span style="font-size: 0.75rem; background: rgba(255,255,255,0.08); padding: 0.15rem 0.5rem; border-radius: 4px; color: var(--text-muted); font-weight: 600;">
-                                    #${cardPosition} (${cardCurrency})
-                                </span>
-                            </div>
-                        </div>
-                        <h3 style="margin: 0.2rem 0; font-size: 1.1rem; color: #f8fafc;">${cardName}</h3>
-                        <p style="margin-top: 0.4rem; font-size: 0.8rem; color: var(--text-muted);">
-                            Cierre: <strong style="color: #cbd5e1;">Día ${closing}</strong> | Venc.: <strong style="color: #cbd5e1;">Día ${due}</strong>
-                        </p>
-                    </div>
-                    <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-                        <button class="btn-editar-tarjeta" data-id="${cardId}" data-name="${cardName}" data-currency="${cardCurrency}" data-closing="${closing !== 'N/A' ? closing : ''}" data-due="${due !== 'N/A' ? due : ''}" data-color="${cardColor}" style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem; flex: 1;">Editar</button>
-                        <button class="btn-eliminar-tarjeta" data-id="${cardId}" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem;">Eliminar</button>
-                    </div>
-                </div>
-            `;
-        });
-        html += `</div>`;
-        contentDiv.innerHTML = html;
-        vincularAccionesTarjetas();
-
+        sortCardsInMemory();
+        renderCardsGrid();
     } catch (err) {
         console.error('Error cargando tarjetas:', err);
         contentDiv.innerHTML = `<p style="color: #ef4444;">No se pudieron cargar las tarjetas: ${err.message}</p>`;
@@ -300,7 +581,7 @@ async function loadProjections() {
         Object.keys(groupedByCard).forEach(cardUid => {
             const cardData = groupedByCard[cardUid];
             const currSymbol = cardData.currency === 'USD' ? 'US$' : '$ ';
-            
+
             html += `
                 <div style="background: rgba(30, 41, 59, 0.4); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem;">
                     <h4 style="margin: 0 0 1rem 0; color: #60a5fa; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem;">
@@ -310,15 +591,14 @@ async function loadProjections() {
             `;
 
             cardData.projections.forEach((row, idx) => {
-               // AHORA (toma net_total o cae a total_due como respaldo):
-                const rawAmount = Number(row.net_total !== undefined ? row.net_total : (row.total_due || 0));   
+                const rawAmount = Number(row.net_total !== undefined ? row.net_total : (row.total_due || 0));
                 const formattedAmount = currSymbol + rawAmount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 const isSettled = row.is_settled || rawAmount === 0;
                 const isCurrentMonth = idx === 0;
 
-                let badgeBg = isSettled ? 'rgba(16, 185, 129, 0.2)' : (isCurrentMonth ? 'rgba(245, 158, 11, 0.2)' : 'rgba(100, 116, 139, 0.2)');
-                let badgeColor = isSettled ? '#34d399' : (isCurrentMonth ? '#fbbf24' : '#94a3b8');
-                let badgeText = isSettled ? '✓ LIQUIDADO' : (isCurrentMonth ? '⏳ ACTUAL' : '📅 PROYECTADO');
+                const badgeBg = isSettled ? 'rgba(16, 185, 129, 0.2)' : (isCurrentMonth ? 'rgba(245, 158, 11, 0.2)' : 'rgba(100, 116, 139, 0.2)');
+                const badgeColor = isSettled ? '#34d399' : (isCurrentMonth ? '#fbbf24' : '#94a3b8');
+                const badgeText = isSettled ? '✓ LIQUIDADO' : (isCurrentMonth ? '⏳ ACTUAL' : '📅 PROYECTADO');
 
                 html += `
                     <div class="projection-card" data-carduid="${cardUid}" data-cardtitle="${cardData.cardTitle}" data-month="${row.month}" style="background: rgba(15, 23, 42, 0.6); border: 1px solid ${isSettled ? '#10b98140' : (isCurrentMonth ? '#f59e0b40' : 'var(--border)')}; border-radius: 8px; padding: 1rem; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; transition: all 0.2s ease;">
@@ -362,7 +642,6 @@ async function loadProjections() {
 
         wrapper.innerHTML = html;
         vincularAccionesProyecciones();
-
     } catch (err) {
         console.error('Error cargando proyecciones:', err);
         wrapper.innerHTML = `<p style="color: #ef4444; grid-column: 1 / -1;">Error al cargar proyecciones.</p>`;
@@ -425,7 +704,6 @@ async function loadHistory() {
 
         wrapper.innerHTML = html;
         vincularAccionesHistorial();
-
     } catch (err) {
         console.error('Error cargando historial:', err);
         wrapper.innerHTML = `<p style="color: #ef4444; grid-column: 1 / -1;">Error al cargar historial de resúmenes.</p>`;
@@ -438,7 +716,7 @@ function vincularAccionesHistorial() {
             const cardUid = card.dataset.carduid;
             const cardTitle = card.dataset.cardtitle;
             const month = card.dataset.month;
-            
+
             const detailSection = document.getElementById('summary-detail-section');
             const detailTitle = document.getElementById('detail-section-title');
             const detailContent = document.getElementById('summary-detail-content');
@@ -450,7 +728,6 @@ function vincularAccionesHistorial() {
             detailSection.scrollIntoView({ behavior: 'smooth' });
 
             try {
-                // Solicitamos cuotas liquidadas (status=paid) para la auditoría histórica
                 const res = await fetch(`http://localhost:3000/api/credit-cards/details?card_uid=${cardUid}&month=${month}&status=paid`);
                 if (!res.ok) throw new Error('Error al obtener el detalle histórico');
                 const installments = await res.json();
@@ -474,30 +751,28 @@ function vincularAccionesHistorial() {
                             <tbody>
                 `;
 
-installments.forEach(inst => {
+                installments.forEach(inst => {
                     const amountFormatted = Number(inst.amount).toFixed(2);
                     const purchaseDateFormatted = inst.purchase_date ? inst.purchase_date.split('T')[0] : inst.due_date;
-                    
+
                     const isIncome = inst.item_type === 'INCOME';
                     const amountColor = isIncome ? '#34d399' : '#f8fafc';
-                    const amountSign = isIncome ? '-' : ''; 
-                    
-                    // Construcción limpia de Categoría / Subcategoría / Etiqueta
-                    let catPathParts = [];
+                    const amountSign = isIncome ? '-' : '';
+
+                    const catPathParts = [];
                     if (inst.parent_category_title) catPathParts.push(inst.parent_category_title);
                     if (inst.subcategory_title) catPathParts.push(inst.subcategory_title);
-                    
+
                     let categoryDisplay = catPathParts.join(' / ');
                     if (inst.tag_title) {
                         categoryDisplay += categoryDisplay ? ` [${inst.tag_title}]` : `#${inst.tag_title}`;
                     }
 
-                    // Si hay comentario, lo anexamos o usamos la categoría como principal
                     const commentPart = inst.description ? ` - ${inst.description}` : '';
-                    let detailText = categoryDisplay ? `${categoryDisplay}${commentPart}` : (inst.description || (isIncome ? 'Devolución / Ajuste' : 'Compra en cuotas'));
+                    const detailText = categoryDisplay ? `${categoryDisplay}${commentPart}` : (inst.description || (isIncome ? 'Devolución / Ajuste' : 'Compra en cuotas'));
 
-                    let badgeDisplay = isIncome 
-                        ? `<span style="color: #34d399; font-weight: bold;">🟢 Devolución</span>` 
+                    const badgeDisplay = isIncome
+                        ? `<span style="color: #34d399; font-weight: bold;">🟢 Devolución</span>`
                         : `<span style="color: var(--accent); font-weight: bold;">${inst.installment_number}/${inst.total_installments}</span>`;
 
                     htmlTable += `
@@ -512,7 +787,6 @@ installments.forEach(inst => {
 
                 htmlTable += `</tbody></table></div>`;
                 detailContent.innerHTML = htmlTable;
-
             } catch (err) {
                 console.error(err);
                 detailContent.innerHTML = `<p style="color: #ef4444; text-align: center; margin: 0; padding: 1rem;">Error al cargar el detalle histórico.</p>`;
@@ -529,7 +803,7 @@ function vincularAccionesProyecciones() {
             const cardUid = card.dataset.carduid;
             const cardTitle = card.dataset.cardtitle;
             const month = card.dataset.month;
-            
+
             const detailSection = document.getElementById('summary-detail-section');
             const detailTitle = document.getElementById('detail-section-title');
             const detailContent = document.getElementById('summary-detail-content');
@@ -541,7 +815,6 @@ function vincularAccionesProyecciones() {
             detailSection.scrollIntoView({ behavior: 'smooth' });
 
             try {
-                // Solicitamos detalles (cuotas pendientes + devoluciones/ingresos del mes)
                 const res = await fetch(`http://localhost:3000/api/credit-cards/details?card_uid=${cardUid}&month=${month}&status=pending`);
                 if (!res.ok) throw new Error('Error al obtener el detalle de cuotas');
                 const installments = await res.json();
@@ -551,124 +824,117 @@ function vincularAccionesProyecciones() {
                     return;
                 }
 
-// LO QUE DEBES PONER:
-const devoluciones = installments.filter(inst => 
-    inst.item_type === 'INCOME' || 
-    inst.type === 'INCOME' || 
-    Number(inst.amount) < 0
-);
+                const devoluciones = installments.filter(inst =>
+                    inst.item_type === 'INCOME' ||
+                    inst.type === 'INCOME' ||
+                    Number(inst.amount) < 0
+                );
 
-const consumos = installments.filter(inst => 
-    (inst.item_type === 'EXPENSE' || inst.type === 'EXPENSE' || !inst.item_type) && 
-    Number(inst.amount) >= 0
-);
+                const consumos = installments.filter(inst =>
+                    (inst.item_type === 'EXPENSE' || inst.type === 'EXPENSE' || !inst.item_type) &&
+                    Number(inst.amount) >= 0
+                );
 
-// 2. Calcular los subtotales
-const totalDevoluciones = devoluciones.reduce((acc, inst) => acc + Number(inst.amount), 0);
-const totalConsumos = consumos.reduce((acc, inst) => acc + Number(inst.amount), 0);
-const totalRealAPagar = totalConsumos - totalDevoluciones;
+                const totalDevoluciones = devoluciones.reduce((acc, inst) => acc + Number(inst.amount), 0);
+                const totalConsumos = consumos.reduce((acc, inst) => acc + Number(inst.amount), 0);
+                const totalRealAPagar = totalConsumos - totalDevoluciones;
 
-let htmlTable = `<div style="display: flex; flex-direction: column; gap: 1.5rem;">`;
+                let htmlTable = `<div style="display: flex; flex-direction: column; gap: 1.5rem;">`;
 
-// --- BLOQUE 1: CONSOLIDADO / DEVOLUCIONES / CRÉDITOS A FAVOR ---
-if (devoluciones.length > 0) {
-    htmlTable += `
-        <div>
-            <h4 style="margin: 0 0 0.5rem 0; font-size: 0.85rem; color: #34d399; text-transform: uppercase; letter-spacing: 0.05em;">
-                💳 Consolidado / Créditos a Favor (Ajustes)
-            </h4>
-            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
-                <thead>
-                    <tr style="color: var(--text-muted); border-bottom: 1px solid var(--border);">
-                        <th style="padding: 0.4rem;">Fecha</th>
-                        <th style="padding: 0.4rem;">Concepto</th>
-                        <th style="padding: 0.4rem; text-align: right;">Pesos</th>
-                    </tr>
-                </thead>
-                <tbody>
-    `;
-    devoluciones.forEach(inst => {
-        const dateStr = inst.purchase_date ? inst.purchase_date.split('T')[0] : inst.due_date;
-        const desc = inst.description || 'Devolución / Ajuste a favor';
-        htmlTable += `
-            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                <td style="padding: 0.5rem 0.4rem; color: var(--text-muted);">${dateStr}</td>
-                <td style="padding: 0.5rem 0.4rem; color: #f8fafc;">${desc}</td>
-                <td style="padding: 0.5rem 0.4rem; text-align: right; color: #34d399; font-weight: bold;">-$${Number(inst.amount).toFixed(2)}</td>
-            </tr>
-        `;
-    });
-    htmlTable += `
-                <tr style="border-top: 1px solid var(--border); font-weight: bold;">
-                    <td colspan="2" style="padding: 0.5rem 0.4rem; text-align: right; color: var(--text-muted);">Subtotal Créditos:</td>
-                    <td style="padding: 0.5rem 0.4rem; text-align: right; color: #34d399;">-$${totalDevoluciones.toFixed(2)}</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>`;
-}
+                if (devoluciones.length > 0) {
+                    htmlTable += `
+                        <div>
+                            <h4 style="margin: 0 0 0.5rem 0; font-size: 0.85rem; color: #34d399; text-transform: uppercase; letter-spacing: 0.05em;">
+                                💳 Consolidado / Créditos a Favor (Ajustes)
+                            </h4>
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+                                <thead>
+                                    <tr style="color: var(--text-muted); border-bottom: 1px solid var(--border);">
+                                        <th style="padding: 0.4rem;">Fecha</th>
+                                        <th style="padding: 0.4rem;">Concepto</th>
+                                        <th style="padding: 0.4rem; text-align: right;">Pesos</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    devoluciones.forEach(inst => {
+                        const dateStr = inst.purchase_date ? inst.purchase_date.split('T')[0] : inst.due_date;
+                        const desc = inst.description || 'Devolución / Ajuste a favor';
+                        htmlTable += `
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                <td style="padding: 0.5rem 0.4rem; color: var(--text-muted);">${dateStr}</td>
+                                <td style="padding: 0.5rem 0.4rem; color: #f8fafc;">${desc}</td>
+                                <td style="padding: 0.5rem 0.4rem; text-align: right; color: #34d399; font-weight: bold;">-$${Number(inst.amount).toFixed(2)}</td>
+                            </tr>
+                        `;
+                    });
+                    htmlTable += `
+                                <tr style="border-top: 1px solid var(--border); font-weight: bold;">
+                                    <td colspan="2" style="padding: 0.5rem 0.4rem; text-align: right; color: var(--text-muted);">Subtotal Créditos:</td>
+                                    <td style="padding: 0.5rem 0.4rem; text-align: right; color: #34d399;">-$${totalDevoluciones.toFixed(2)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>`;
+                }
 
-// --- BLOQUE 2: DETALLE DEL CONSUMO (GASTOS Y CUOTAS) ---
-htmlTable += `
-    <div>
-        <h4 style="margin: 0 0 0.5rem 0; font-size: 0.85rem; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.05em;">
-            🛒 Detalle del Consumo
-        </h4>
-        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
-            <thead>
-                <tr style="color: var(--text-muted); border-bottom: 1px solid var(--border);">
-                    <th style="padding: 0.4rem;">Fecha</th>
-                    <th style="padding: 0.4rem;">Referencia / Comercio</th>
-                    <th style="padding: 0.4rem; text-align: center;">Cuota</th>
-                    <th style="padding: 0.4rem; text-align: right;">Pesos</th>
-                </tr>
-            </thead>
-            <tbody>
-`;
+                htmlTable += `
+                    <div>
+                        <h4 style="margin: 0 0 0.5rem 0; font-size: 0.85rem; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.05em;">
+                            🛒 Detalle del Consumo
+                        </h4>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left;">
+                            <thead>
+                                <tr style="color: var(--text-muted); border-bottom: 1px solid var(--border);">
+                                    <th style="padding: 0.4rem;">Fecha</th>
+                                    <th style="padding: 0.4rem;">Referencia / Comercio</th>
+                                    <th style="padding: 0.4rem; text-align: center;">Cuota</th>
+                                    <th style="padding: 0.4rem; text-align: right;">Pesos</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
 
-consumos.forEach(inst => {
-    const dateStr = inst.purchase_date ? inst.purchase_date.split('T')[0] : inst.due_date;
-    
-    // Categoría / Subcategoría / Tag / Comentario
-    let catPath = '';
-    if (inst.parent_category_title && inst.subcategory_title) {
-        catPath = `${inst.parent_category_title} / ${inst.subcategory_title}`;
-    } else if (inst.subcategory_title || inst.parent_category_title) {
-        catPath = inst.subcategory_title || inst.parent_category_title;
-    }
-    const tagPart = inst.tag_title ? ` [#${inst.tag_title}]` : '';
-    const commentPart = inst.description ? ` (${inst.description})` : '';
-    const detailText = catPath ? `${catPath}${tagPart}${commentPart}` : (inst.description || 'Gasto en cuotas');
+                consumos.forEach(inst => {
+                    const dateStr = inst.purchase_date ? inst.purchase_date.split('T')[0] : inst.due_date;
 
-    htmlTable += `
-        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-            <td style="padding: 0.5rem 0.4rem; color: var(--text-muted);">${dateStr}</td>
-            <td style="padding: 0.5rem 0.4rem; color: #f8fafc;">${detailText}</td>
-            <td style="padding: 0.5rem 0.4rem; text-align: center; color: var(--accent); font-weight: bold;">${inst.installment_number}/${inst.total_installments}</td>
-            <td style="padding: 0.5rem 0.4rem; text-align: right; font-weight: bold; color: #f8fafc;">$${Number(inst.amount).toFixed(2)}</td>
-        </tr>
-    `;
-});
+                    let catPath = '';
+                    if (inst.parent_category_title && inst.subcategory_title) {
+                        catPath = `${inst.parent_category_title} / ${inst.subcategory_title}`;
+                    } else if (inst.subcategory_title || inst.parent_category_title) {
+                        catPath = inst.subcategory_title || inst.parent_category_title;
+                    }
+                    const tagPart = inst.tag_title ? ` [#${inst.tag_title}]` : '';
+                    const commentPart = inst.description ? ` (${inst.description})` : '';
+                    const detailText = catPath ? `${catPath}${tagPart}${commentPart}` : (inst.description || 'Gasto en cuotas');
 
-htmlTable += `
-            <tr style="border-top: 1px solid var(--border); font-weight: bold;">
-                <td colspan="3" style="padding: 0.5rem 0.4rem; text-align: right; color: var(--text-muted);">Total Consumos:</td>
-                <td style="padding: 0.5rem 0.4rem; text-align: right; color: #f8fafc;">$${totalConsumos.toFixed(2)}</td>
-            </tr>
-        </tbody>
-    </table>
-</div>`;
+                    htmlTable += `
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                            <td style="padding: 0.5rem 0.4rem; color: var(--text-muted);">${dateStr}</td>
+                            <td style="padding: 0.5rem 0.4rem; color: #f8fafc;">${detailText}</td>
+                            <td style="padding: 0.5rem 0.4rem; text-align: center; color: var(--accent); font-weight: bold;">${inst.installment_number}/${inst.total_installments}</td>
+                            <td style="padding: 0.5rem 0.4rem; text-align: right; font-weight: bold; color: #f8fafc;">$${Number(inst.amount).toFixed(2)}</td>
+                        </tr>
+                    `;
+                });
 
-// --- BLOQUE 3: FOOTER RESUMEN - TOTAL A PAGAR IGUAL A TU EXTRACTO BANCARIO ---
-htmlTable += `
-    <div style="background: rgba(30, 41, 59, 0.8); padding: 1rem; border-radius: 8px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
-        <span style="font-size: 1.1rem; font-weight: bold; color: #f8fafc;">🏷️ TOTAL A PAGAR</span>
-        <span style="font-size: 1.4rem; font-weight: 800; color: #3b82f6;">$ ${totalRealAPagar.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-    </div>
-</div>`;
+                htmlTable += `
+                            <tr style="border-top: 1px solid var(--border); font-weight: bold;">
+                                <td colspan="3" style="padding: 0.5rem 0.4rem; text-align: right; color: var(--text-muted);">Total Consumos:</td>
+                                <td style="padding: 0.5rem 0.4rem; text-align: right; color: #f8fafc;">$${totalConsumos.toFixed(2)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>`;
 
-detailContent.innerHTML = htmlTable;
+                htmlTable += `
+                    <div style="background: rgba(30, 41, 59, 0.8); padding: 1rem; border-radius: 8px; border: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
+                        <span style="font-size: 1.1rem; font-weight: bold; color: #f8fafc;">🏷️ TOTAL A PAGAR</span>
+                        <span style="font-size: 1.4rem; font-weight: 800; color: #3b82f6;">$ ${totalRealAPagar.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                </div>`;
 
+                detailContent.innerHTML = htmlTable;
             } catch (err) {
                 console.error(err);
                 detailContent.innerHTML = `<p style="color: #ef4444; text-align: center; margin: 0; padding: 1rem;">Error al cargar el detalle del resumen.</p>`;
@@ -687,7 +953,7 @@ detailContent.innerHTML = htmlTable;
         btn.addEventListener('click', async (e) => {
             const month = e.target.dataset.month;
             const cardUid = e.target.dataset.carduid;
-            
+
             if (confirm(`¿Deseas marcar las cuotas del periodo ${month} como pagadas para esta tarjeta?`)) {
                 try {
                     const res = await fetch('http://localhost:3000/api/credit-cards/settle', {
@@ -725,7 +991,7 @@ async function abrirModalPago(cardUid, cardTitle, month, amount) {
     document.getElementById('pay-month').value = month;
     document.getElementById('pay-month-display').value = `${cardTitle} - Periodo: ${month}`;
     document.getElementById('pay-amount-raw').value = amount;
-    
+
     const today = new Date().toISOString().split('T')[0];
     document.getElementById('pay-date').value = today;
 
@@ -745,18 +1011,16 @@ async function abrirModalPago(cardUid, cardTitle, month, amount) {
             return;
         }
 
-        // Cargar ÚNICAMENTE cuentas cash/activos en el combo "Pagar desde..."
-const accountSelect = document.getElementById('pay-from-account');
-let options = '<option value="">-- Seleccionar Cuenta de Pago --</option>';
+        const accountSelect = document.getElementById('pay-from-account');
+        let options = '<option value="">-- Seleccionar Cuenta de Pago --</option>';
 
-// Filtrar para excluir cualquier tarjeta de crédito
-const validPayAccounts = accounts.filter(acc => !acc.type || acc.type !== 'credit_card');
+        const validPayAccounts = accounts.filter(acc => !acc.type || acc.type !== 'credit_card');
 
-validPayAccounts.forEach(acc => {
-    options += `<option value="${acc.uid}">${acc.title} (${acc.currencyCode || 'ARS'})</option>`;
-});
+        validPayAccounts.forEach(acc => {
+            options += `<option value="${acc.uid}">${acc.title} (${acc.currencyCode || 'ARS'})</option>`;
+        });
 
-accountSelect.innerHTML = options;
+        accountSelect.innerHTML = options;
 
         modal.style.display = 'flex';
     } catch (err) {
@@ -816,7 +1080,6 @@ function configurarModalPago() {
             await loadProjections();
             await loadHistory();
             document.getElementById('summary-detail-section').style.display = 'none';
-
         } catch (err) {
             alert(`Error al procesar el pago: ${err.message}`);
         }
@@ -824,99 +1087,44 @@ function configurarModalPago() {
 }
 
 function configurarEventosTarjetas() {
-    const formContainer = document.getElementById('card-form-container');
     const btnNueva = document.getElementById('btn-nueva-tarjeta');
-    const btnCancelar = document.getElementById('btn-cancelar');
-    const form = document.getElementById('card-form');
 
-    btnNueva.addEventListener('click', () => {
-        document.getElementById('form-title').innerText = 'Crear Nueva Tarjeta';
-        document.getElementById('card-id').value = '';
-        document.getElementById('card-name').value = '';
-        document.getElementById('card-currency').value = 'ARS';
-        document.getElementById('card-closing').value = '';
-        document.getElementById('card-due').value = '';
-        document.getElementById('card-color').value = '#3b82f6';
-        document.getElementById('card-image-file').value = '';
-        document.getElementById('btn-submit-card').innerText = 'Guardar Tarjeta';
-        formContainer.style.display = 'block';
-    });
-
-    btnCancelar.addEventListener('click', () => {
-        formContainer.style.display = 'none';
-    });
-
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = document.getElementById('card-id').value;
-        const name = document.getElementById('card-name').value;
-        const currency = document.getElementById('card-currency').value;
-        const closing_day = parseInt(document.getElementById('card-closing').value) || null;
-        const due_day = parseInt(document.getElementById('card-due').value) || null;
-        const color = document.getElementById('card-color').value;
-        
-        const fileInput = document.getElementById('card-image-file');
-        let imageBase64 = null;
-        let imageName = null;
-
-        if (fileInput.files && fileInput.files[0]) {
-            const file = fileInput.files[0];
-            imageName = file.name;
-            imageBase64 = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result);
-                reader.onerror = error => reject(error);
-                reader.readAsDataURL(file);
-            });
-        }
-
-        const method = id ? 'PUT' : 'POST';
-        const url = id ? `http://localhost:3000/api/accounts/${id}` : 'http://localhost:3000/api/accounts';
-
-        try {
-            const res = await fetch(url, {
-                method: method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name,
-                    type: 'credit_card',
-                    balance: 0,
-                    currency,
-                    closing_day,
-                    due_day,
-                    color,
-                    imageBase64,
-                    imageName
-                })
-            });
-
-            if (!res.ok) throw new Error('Error al guardar la tarjeta');
-
-            formContainer.style.display = 'none';
-            await loadCards();
-            await loadProjections();
-            await loadHistory();
-        } catch (err) {
-            alert(`Error: ${err.message}`);
-        }
-    });
+    if (btnNueva) {
+        btnNueva.onclick = () => {
+            clearPendingCardMedia();
+            cardFormMode = 'create';
+            cardFormData = {
+                id: '',
+                name: '',
+                currency: 'ARS',
+                closing_day: '',
+                due_day: '',
+                color: '#3b82f6',
+                existingIcon: ''
+            };
+            renderInlineCardForm();
+        };
+    }
 }
 
 function vincularAccionesTarjetas() {
     document.querySelectorAll('.btn-editar-tarjeta').forEach(btn => {
         btn.addEventListener('click', () => {
-            const { id, name, currency, closing, due, color } = btn.dataset;
-            document.getElementById('form-title').innerText = `Editar Tarjeta: ${name}`;
-            document.getElementById('card-id').value = id;
-            document.getElementById('card-name').value = name;
-            document.getElementById('card-currency').value = currency || 'ARS';
-            document.getElementById('card-closing').value = closing !== 'N/A' ? closing : '';
-            document.getElementById('card-due').value = due !== 'N/A' ? due : '';
-            document.getElementById('card-color').value = color || '#3b82f6';
-            document.getElementById('card-image-file').value = '';
-            
-            document.getElementById('btn-submit-card').innerText = 'Actualizar Tarjeta';
-            document.getElementById('card-form-container').style.display = 'block';
+            const id = btn.dataset.id;
+            const card = cachedCreditCards.find(c => String(c.id || c.uid) === String(id)) || {};
+
+            clearPendingCardMedia();
+            cardFormMode = 'edit';
+            cardFormData = {
+                id,
+                name: card.name || card.title || '',
+                currency: card.currencyCode || card.currency || 'ARS',
+                closing_day: card.closing_day || '',
+                due_day: card.due_day || '',
+                color: card.color || '#3b82f6',
+                existingIcon: card.icon || ''
+            };
+            renderInlineCardForm();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     });
@@ -937,6 +1145,12 @@ function vincularAccionesTarjetas() {
                 if (!res.ok) {
                     const errData = await res.json();
                     throw new Error(errData.error || 'Error al eliminar la tarjeta');
+                }
+
+                if (cardFormData.id === cardId) {
+                    cardFormMode = null;
+                    clearPendingCardMedia();
+                    renderInlineCardForm();
                 }
 
                 await loadCards();

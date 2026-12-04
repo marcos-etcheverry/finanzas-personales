@@ -1,14 +1,14 @@
 export async function render() {
     const container = document.getElementById('app-view');
-    
+
     container.innerHTML = `
         <div class="view-card">
             <h2>Historial Completo de Movimientos y Transferencias</h2>
             <p style="margin-bottom: 0;">Registro detallado, edición completa y control de todas tus operaciones.</p>
-            
+
             <!-- Barra de Filtros en la Cabecera -->
             <div id="filter-bar" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; margin: 1.5rem 0; display: flex; flex-direction: column; gap: 1rem;">
-                
+
                 <!-- Fila 1: Filtros Rápidos de Periodo y Búsqueda -->
                 <div style="display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center;">
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
@@ -115,9 +115,19 @@ export async function render() {
                                 <select id="modal-to-account" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);"></select>
                             </div>
                         </div>
-                        <div>
-                            <label style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Monto:</label>
-                            <input type="number" step="0.01" id="modal-transfer-amount" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem;">
+                            <div>
+                                <label id="modal-tr-from-label" style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Monto Origen:</label>
+                                <input type="number" step="0.01" id="modal-transfer-amount" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                            </div>
+                            <div id="modal-tr-fx-group" style="display: none;">
+                                <label id="modal-tr-to-label" style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Monto Destino:</label>
+                                <input type="number" step="0.01" id="modal-transfer-to-amount" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                            </div>
+                            <div id="modal-tr-rate-group" style="display: none;">
+                                <label id="modal-tr-rate-label" style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Tipo de Cambio:</label>
+                                <input type="number" step="0.01" id="modal-transfer-rate" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                            </div>
                         </div>
                     </div>
 
@@ -149,6 +159,88 @@ let cachedAccounts = [];
 let cachedCategories = [];
 let activePeriodFilter = 'all'; // 'all', 'month', 'year'
 
+function getCurrencyInfo(currencyRaw) {
+    const code = String(currencyRaw || 'ARS').trim().toUpperCase();
+    if (code.includes('USD') || code.includes('US$') || code.includes('DOL')) {
+        return { code: 'USD', symbol: 'U$S' };
+    }
+    if (code.includes('EUR') || code.includes('€')) {
+        return { code: 'EUR', symbol: '€' };
+    }
+    return { code: 'ARS', symbol: '$' };
+}
+
+function formatMoneyAr(val) {
+    return Number(val || 0).toLocaleString('es-AR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+function resolveTransferRate(fromInfo, toInfo, fromAmtNum, toAmtNum, storedRate) {
+    const parsedStored = parseFloat(storedRate);
+    if (!isNaN(parsedStored) && parsedStored > 0) {
+        return parsedStored;
+    }
+    if (fromAmtNum <= 0 || toAmtNum <= 0) return null;
+    if (fromInfo.code === 'ARS' && toInfo.code === 'USD') {
+        return fromAmtNum / toAmtNum;
+    }
+    if (fromInfo.code === 'USD' && toInfo.code === 'ARS') {
+        return toAmtNum / fromAmtNum;
+    }
+    return fromAmtNum / toAmtNum;
+}
+
+function syncModalTransferFxUi() {
+    const fromUid = document.getElementById('modal-from-account')?.value;
+    const toUid = document.getElementById('modal-to-account')?.value;
+    const fromAcc = cachedAccounts.find(a => a.uid === fromUid);
+    const toAcc = cachedAccounts.find(a => a.uid === toUid);
+
+    const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+    const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+    const isCross = Boolean(fromAcc && toAcc && fromInfo.code !== toInfo.code);
+
+    const fromLabel = document.getElementById('modal-tr-from-label');
+    const toGroup = document.getElementById('modal-tr-fx-group');
+    const toLabel = document.getElementById('modal-tr-to-label');
+    const rateGroup = document.getElementById('modal-tr-rate-group');
+    const rateLabel = document.getElementById('modal-tr-rate-label');
+    const fromInput = document.getElementById('modal-transfer-amount');
+    const toInput = document.getElementById('modal-transfer-to-amount');
+    const rateInput = document.getElementById('modal-transfer-rate');
+
+    if (fromLabel) {
+        fromLabel.textContent = `Monto Origen (${fromInfo.symbol}):`;
+    }
+
+    if (!isCross) {
+        if (toGroup) toGroup.style.display = 'none';
+        if (rateGroup) rateGroup.style.display = 'none';
+        if (toInput && fromInput) toInput.value = fromInput.value;
+        return;
+    }
+
+    if (toGroup) toGroup.style.display = 'block';
+    if (rateGroup) rateGroup.style.display = 'block';
+    if (toLabel) toLabel.textContent = `Monto Destino (${toInfo.symbol}):`;
+
+    const nonBaseIsUsd = fromInfo.code === 'USD' || toInfo.code === 'USD';
+    if (rateLabel) {
+        rateLabel.textContent = nonBaseIsUsd
+            ? 'TC ($ por 1 U$S):'
+            : `TC (${fromInfo.symbol} por 1 ${toInfo.symbol}):`;
+    }
+
+    const fVal = parseFloat(fromInput?.value);
+    const tVal = parseFloat(toInput?.value);
+    const rate = resolveTransferRate(fromInfo, toInfo, fVal, tVal, null);
+    if (rate && rateInput && document.activeElement !== rateInput) {
+        rateInput.value = rate.toFixed(2);
+    }
+}
+
 async function loadDataAndInit() {
     const contentDiv = document.getElementById('movimientos-content');
     try {
@@ -172,7 +264,6 @@ async function loadDataAndInit() {
         setupModalEvents();
 
         applyFiltersAndRender();
-
     } catch (error) {
         console.error('Error cargando movimientos:', error);
         contentDiv.innerHTML = `<p style="color: #ef4444;">No se pudieron cargar los movimientos: ${error.message}</p>`;
@@ -192,7 +283,6 @@ function populateFilterDropdowns() {
     const catFilter = document.getElementById('filter-category');
     if (catFilter) {
         let catOpts = '<option value="">Todas las categorías</option>';
-        // Mostrar primero padres e hijos ordenados
         const parents = cachedCategories.filter(c => !c.parent_uid);
         parents.forEach(p => {
             catOpts += `<option value="${p.uid}">📁 ${p.title}</option>`;
@@ -206,7 +296,6 @@ function populateFilterDropdowns() {
 }
 
 function setupFilterEvents() {
-    // Botones de periodo rápido
     document.querySelectorAll('.filter-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             document.querySelectorAll('.filter-btn').forEach(b => {
@@ -220,7 +309,6 @@ function setupFilterEvents() {
         });
     });
 
-    // Inputs y selects de filtrado avanzado
     ['filter-search', 'filter-type', 'filter-account', 'filter-category', 'filter-date-from', 'filter-date-to'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
@@ -240,7 +328,7 @@ function applyFiltersAndRender() {
 
     const now = new Date();
     const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth(); // 0-indexed
+    const currentMonth = now.getMonth();
 
     const combined = [
         ...cachedTransactions.map(t => ({ ...t, kind: 'TX' })),
@@ -249,7 +337,6 @@ function applyFiltersAndRender() {
         const itemDateStr = item.date ? item.date.split('T')[0] : '';
         const itemDate = itemDateStr ? new Date(itemDateStr + 'T00:00:00') : null;
 
-        // 1. Filtro por periodo rápido
         if (activePeriodFilter === 'month' && itemDate) {
             if (itemDate.getFullYear() !== currentYear || itemDate.getMonth() !== currentMonth) return false;
         }
@@ -257,11 +344,9 @@ function applyFiltersAndRender() {
             if (itemDate.getFullYear() !== currentYear) return false;
         }
 
-        // 2. Filtro por Fechas Desde / Hasta
         if (dateFrom && itemDateStr < dateFrom) return false;
         if (dateTo && itemDateStr > dateTo) return false;
 
-        // 3. Filtro por Tipo
         if (typeFilter) {
             if (typeFilter === 'TRANSFER') {
                 if (item.kind !== 'TR') return false;
@@ -270,7 +355,6 @@ function applyFiltersAndRender() {
             }
         }
 
-        // 4. Filtro por Cuenta
         if (accountFilter) {
             if (item.kind === 'TX') {
                 if (item.account_uid !== accountFilter) return false;
@@ -279,20 +363,17 @@ function applyFiltersAndRender() {
             }
         }
 
-        // 5. Filtro por Categoría (Solo aplica a TX)
         if (categoryFilter) {
             if (item.kind !== 'TR') {
                 if (item.category_uid !== categoryFilter) {
-                    // Verificar si la categoría seleccionada es padre y el item pertenece a una subcategoría suya
                     const cat = cachedCategories.find(c => c.uid === item.category_uid);
                     if (!cat || cat.parent_uid !== categoryFilter) return false;
                 }
             } else {
-                return false; // Las transferencias no tienen categoría directa
+                return false;
             }
         }
 
-        // 6. Filtro por Texto Libre (comentarios o cuentas)
         if (searchText) {
             const comment = (item.comment || '').toLowerCase();
             const accFrom = (item.from_account_title || '').toLowerCase();
@@ -304,7 +385,14 @@ function applyFiltersAndRender() {
         }
 
         return true;
-    }).sort((a, b) => new Date(b.date) - new Date(a.date));
+    }).sort((a, b) => {
+        const ta = new Date(a.date).getTime();
+        const tb = new Date(b.date).getTime();
+        if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
+        if (Number.isNaN(ta)) return 1;
+        if (Number.isNaN(tb)) return -1;
+        return tb - ta;
+    });
 
     renderFilteredHistory(combined);
 }
@@ -323,17 +411,24 @@ function renderFilteredHistory(combined) {
         let formattedTitle = 'Sin fecha';
 
         if (rawDate) {
-            dateKey = rawDate; 
-            const [year, month, day] = rawDate.split('-').map(Number);
-            const dateObj = new Date(year, month - 1, day);
+            dateKey = rawDate;
+            const parts = rawDate.split('-').map(Number);
+            const [year, month, day] = parts;
+            const dateObj = (parts.length === 3 && !Number.isNaN(year) && !Number.isNaN(month) && !Number.isNaN(day))
+                ? new Date(year, month - 1, day)
+                : new Date(item.date);
 
-            formattedTitle = new Intl.DateTimeFormat('es-AR', {
-                day: '2-digit',
-                month: 'long',
-                year: 'numeric'
-            }).format(dateObj);
+            if (!Number.isNaN(dateObj.getTime())) {
+                formattedTitle = new Intl.DateTimeFormat('es-AR', {
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric'
+                }).format(dateObj);
 
-            formattedTitle = formattedTitle.replace(/^\w/, c => c.toUpperCase());
+                formattedTitle = formattedTitle.replace(/^\w/, c => c.toUpperCase());
+            } else {
+                formattedTitle = item.date;
+            }
         }
 
         if (!acc[dateKey]) {
@@ -357,13 +452,13 @@ function renderFilteredHistory(combined) {
                 <div style="background: rgba(59, 130, 246, 0.15); padding: 0.5rem 1rem; font-weight: bold; font-size: 0.9rem; color: var(--accent); border-bottom: 1px solid var(--border);">
                     📅 ${groupData.title}
                 </div>
-                
+
                 <table style="width: 100%; border-collapse: collapse; text-align: left;">
                     <thead>
                         <tr style="border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">
                             <th style="padding: 0.5rem 0.75rem;">Tipo</th>
                             <th style="padding: 0.5rem 0.75rem;">Detalle / Cuentas</th>
-                            <th style="padding: 0.5rem 0.75rem;">Categoría / Comentario</th>
+                            <th style="padding: 0.5rem 0.75rem;">Categoría / Comentario / TC</th>
                             <th style="padding: 0.5rem 0.75rem; text-align: right;">Monto</th>
                             <th style="padding: 0.5rem 0.75rem; text-align: center;">Acciones</th>
                         </tr>
@@ -381,6 +476,8 @@ function renderFilteredHistory(combined) {
                 const amountPrefix = isIncome ? '+' : '-';
                 const accountTitle = item.account_title || 'Cuenta general';
                 const amountVal = item.amount || item.amountInAccountCurrency || 0;
+                const acc = cachedAccounts.find(a => a.uid === item.account_uid);
+                const sym = getCurrencyInfo(acc?.currencyCode || acc?.currency || item.currency).symbol;
 
                 let catPathParts = [];
                 if (item.category_uid && cachedCategories) {
@@ -396,12 +493,10 @@ function renderFilteredHistory(combined) {
                     }
                 }
 
-                let catDisplay = catPathParts.join(' / ') || 'Sin categoría';
+                const catDisplay = catPathParts.join(' / ') || 'Sin categoría';
                 const tagVal = item.tag_title || item.tag;
                 const tagDisplay = tagVal ? ` [#${tagVal}]` : '';
                 const fullCategoryPath = `${catDisplay}${tagDisplay}`;
-
-
 
                 html += `
                     <tr style="border-bottom: 1px solid var(--border); font-size: 0.9rem;">
@@ -409,7 +504,7 @@ function renderFilteredHistory(combined) {
                         <td style="padding: 0.6rem 0.75rem;">${accountTitle}</td>
                         <td style="padding: 0.6rem 0.75rem; color: var(--text-muted);">${fullCategoryPath} - ${commentText}</td>
                         <td style="padding: 0.6rem 0.75rem; text-align: right; font-weight: bold; color: ${typeColor};">
-                            ${amountPrefix} $${Number(amountVal).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                            ${amountPrefix} ${sym} ${formatMoneyAr(amountVal)}
                         </td>
                         <td style="padding: 0.6rem 0.75rem; text-align: center; display: flex; gap: 0.25rem; justify-content: center;">
                             <button onclick="window.openEditModal('${item.uid}', 'TX')" style="background: #3b82f6; color: white; border: none; padding: 0.2rem 0.4rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem;">Editar</button>
@@ -418,13 +513,66 @@ function renderFilteredHistory(combined) {
                     </tr>
                 `;
             } else {
+                const fromAmtNum = Number(item.fromAmount || 0);
+                const hasExplicitToAmt = item.toAmount !== undefined && item.toAmount !== null && item.toAmount !== '';
+                const toAmtNum = hasExplicitToAmt ? Number(item.toAmount) : fromAmtNum;
+
+                const fromAcc = cachedAccounts.find(a => a.uid === item.fromAccountUid);
+                const toAcc = cachedAccounts.find(a => a.uid === item.toAccountUid);
+                const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+                const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+                const isCrossCurrency = Boolean(fromAcc && toAcc && fromInfo.code !== toInfo.code);
+
+                const fromTitle = item.from_account_title || fromAcc?.title || 'Origen';
+                const toTitle = item.to_account_title || toAcc?.title || 'Destino';
+
+                let detailExtraHtml = '';
+                let amountCellHtml = `
+                    <span style="font-weight: bold; color: #3b82f6;">
+                        -${fromInfo.symbol} ${formatMoneyAr(fromAmtNum)}
+                    </span>
+                `;
+
+                if (isCrossCurrency) {
+                    const rateVal = resolveTransferRate(fromInfo, toInfo, fromAmtNum, toAmtNum, item.exchangeRate);
+                    const nonBaseIsUsd = fromInfo.code === 'USD' || toInfo.code === 'USD';
+                    const rateText = rateVal
+                        ? (nonBaseIsUsd
+                            ? `$ ${formatMoneyAr(rateVal)} / U$S`
+                            : `${fromInfo.symbol} ${formatMoneyAr(rateVal)} / ${toInfo.symbol}`)
+                        : '—';
+
+                    detailExtraHtml = `
+                        <div style="margin-top: 0.22rem; font-size: 0.78rem; color: #34d399; font-weight: 600;">
+                            Destino: +${toInfo.symbol} ${formatMoneyAr(toAmtNum)} (${toInfo.code}) · TC tomado: ${rateText}
+                        </div>
+                    `;
+
+                    amountCellHtml = `
+                        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.12rem; line-height: 1.25;">
+                            <span style="font-weight: bold; color: #f87171; font-size: 0.86rem;">
+                                Origen: -${fromInfo.symbol} ${formatMoneyAr(fromAmtNum)}
+                            </span>
+                            <span style="font-weight: bold; color: #34d399; font-size: 0.88rem;">
+                                Destino: +${toInfo.symbol} ${formatMoneyAr(toAmtNum)}
+                            </span>
+                        </div>
+                    `;
+                }
+
                 html += `
                     <tr style="border-bottom: 1px solid var(--border); font-size: 0.9rem;">
                         <td style="padding: 0.6rem 0.75rem; font-weight: 500; color: #3b82f6;">Transferencia</td>
-                        <td style="padding: 0.6rem 0.75rem;">${item.from_account_title} ➔ ${item.to_account_title}</td>
-                        <td style="padding: 0.6rem 0.75rem; color: var(--text-muted);">${commentText}</td>
-                        <td style="padding: 0.6rem 0.75rem; text-align: right; font-weight: bold; color: #3b82f6;">
-                            $${Number(item.fromAmount || 0).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                        <td style="padding: 0.6rem 0.75rem;">
+                            <div>${fromTitle} ➔ ${toTitle}</div>
+                            ${isCrossCurrency ? `<div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 0.1rem;">${fromInfo.code} ➔ ${toInfo.code}</div>` : ''}
+                        </td>
+                        <td style="padding: 0.6rem 0.75rem; color: var(--text-muted);">
+                            <div>${commentText}</div>
+                            ${detailExtraHtml}
+                        </td>
+                        <td style="padding: 0.6rem 0.75rem; text-align: right;">
+                            ${amountCellHtml}
                         </td>
                         <td style="padding: 0.6rem 0.75rem; text-align: center; display: flex; gap: 0.25rem; justify-content: center;">
                             <button onclick="window.openEditModal('${item.uid}', 'TR')" style="background: #3b82f6; color: white; border: none; padding: 0.2rem 0.4rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem;">Editar</button>
@@ -454,7 +602,7 @@ function populateModalDropdowns() {
 
     let accOptions = '<option value="">-- Seleccionar cuenta --</option>';
     cachedAccounts.forEach(acc => {
-        accOptions += `<option value="${acc.uid}">${acc.title} (${acc.currencyCode})</option>`;
+        accOptions += `<option value="${acc.uid}">${acc.title} (${acc.currencyCode || acc.currency || 'ARS'})</option>`;
     });
     if (accSelect) accSelect.innerHTML = accOptions;
     if (fromAccSelect) fromAccSelect.innerHTML = accOptions;
@@ -478,6 +626,11 @@ function setupModalEvents() {
     const parentCatSelect = document.getElementById('modal-parent-category');
     const subCatSelect = document.getElementById('modal-sub-category');
 
+    const modalFromAcc = document.getElementById('modal-from-account');
+    const modalToAcc = document.getElementById('modal-to-account');
+    const modalFromAmt = document.getElementById('modal-transfer-amount');
+    const modalToAmt = document.getElementById('modal-transfer-to-amount');
+
     if (closeBtn && modal) {
         closeBtn.onclick = () => { modal.style.display = 'none'; };
     }
@@ -487,12 +640,18 @@ function setupModalEvents() {
             if (e.target.value === 'TRANSFER') {
                 standardSection.style.display = 'none';
                 transferSection.style.display = 'flex';
+                syncModalTransferFxUi();
             } else {
                 standardSection.style.display = 'flex';
                 transferSection.style.display = 'none';
             }
         };
     }
+
+    if (modalFromAcc) modalFromAcc.onchange = () => syncModalTransferFxUi();
+    if (modalToAcc) modalToAcc.onchange = () => syncModalTransferFxUi();
+    if (modalFromAmt) modalFromAmt.addEventListener('input', () => syncModalTransferFxUi());
+    if (modalToAmt) modalToAmt.addEventListener('input', () => syncModalTransferFxUi());
 
     if (parentCatSelect) {
         parentCatSelect.onchange = (e) => {
@@ -521,11 +680,44 @@ function setupModalEvents() {
                     const fromAccountUid = document.getElementById('modal-from-account').value;
                     const toAccountUid = document.getElementById('modal-to-account').value;
                     const fromAmount = parseFloat(document.getElementById('modal-transfer-amount').value);
-                    
+
+                    const fromAcc = cachedAccounts.find(a => a.uid === fromAccountUid);
+                    const toAcc = cachedAccounts.find(a => a.uid === toAccountUid);
+                    const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+                    const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+                    const isCross = Boolean(fromAcc && toAcc && fromInfo.code !== toInfo.code);
+
+                    let toAmount = fromAmount;
+                    let exchangeRate = 1;
+
+                    if (isCross) {
+                        const parsedTo = parseFloat(document.getElementById('modal-transfer-to-amount')?.value);
+                        const parsedRate = parseFloat(document.getElementById('modal-transfer-rate')?.value);
+                        if (!isNaN(parsedTo) && parsedTo > 0) {
+                            toAmount = parsedTo;
+                            exchangeRate = resolveTransferRate(fromInfo, toInfo, fromAmount, toAmount, parsedRate) || 1;
+                        } else if (!isNaN(parsedRate) && parsedRate > 0) {
+                            exchangeRate = parsedRate;
+                            toAmount = (fromInfo.code === 'ARS' && toInfo.code === 'USD')
+                                ? (fromAmount / parsedRate)
+                                : (fromInfo.code === 'USD' && toInfo.code === 'ARS')
+                                    ? (fromAmount * parsedRate)
+                                    : (fromAmount / parsedRate);
+                        }
+                    }
+
                     const res = await fetch(`http://localhost:3000/api/transfers/${uid}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ fromAccountUid, toAccountUid, fromAmount, toAmount: fromAmount, date, comment })
+                        body: JSON.stringify({
+                            fromAccountUid,
+                            toAccountUid,
+                            fromAmount,
+                            toAmount,
+                            exchangeRate,
+                            date,
+                            comment
+                        })
                     });
                     if (!res.ok) throw new Error('Error al actualizar transferencia');
                 } else {
@@ -552,7 +744,6 @@ function setupModalEvents() {
     }
 }
 
-// Funciones Globales
 window.openEditModal = function(uid, kind) {
     const modal = document.getElementById('edit-modal');
     const typeSelector = document.getElementById('modal-type');
@@ -593,10 +784,27 @@ window.openEditModal = function(uid, kind) {
         typeSelector.dispatchEvent(new Event('change'));
         document.getElementById('modal-from-account').value = tr.fromAccountUid;
         document.getElementById('modal-to-account').value = tr.toAccountUid;
-        document.getElementById('modal-transfer-amount').value = tr.fromAmount || 0;
+
+        const fromAmtNum = Number(tr.fromAmount || 0);
+        const hasExplicitToAmt = tr.toAmount !== undefined && tr.toAmount !== null && tr.toAmount !== '';
+        const toAmtNum = hasExplicitToAmt ? Number(tr.toAmount) : fromAmtNum;
+
+        document.getElementById('modal-transfer-amount').value = fromAmtNum;
+        const toInput = document.getElementById('modal-transfer-to-amount');
+        const rateInput = document.getElementById('modal-transfer-rate');
+        if (toInput) toInput.value = toAmtNum;
+
+        const fromAcc = cachedAccounts.find(a => a.uid === tr.fromAccountUid);
+        const toAcc = cachedAccounts.find(a => a.uid === tr.toAccountUid);
+        const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+        const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+        const rateVal = resolveTransferRate(fromInfo, toInfo, fromAmtNum, toAmtNum, tr.exchangeRate);
+        if (rateInput) rateInput.value = rateVal ? rateVal.toFixed(2) : '';
+
         document.getElementById('modal-date').value = tr.date ? tr.date.split('T')[0] : '';
         document.getElementById('modal-comment').value = tr.comment || '';
         document.getElementById('modal-title').textContent = 'Editar Transferencia';
+        syncModalTransferFxUi();
     }
     modal.style.display = 'flex';
 };
@@ -606,7 +814,7 @@ window.deleteHistoryItem = async function(uid, kind) {
     try {
         const endpoint = kind === 'TX' ? `transactions/${uid}` : `transfers/${uid}`;
         const res = await fetch(`http://localhost:3000/api/${endpoint}`, { method: 'DELETE' });
-        
+
         if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             throw new Error(errData.error || 'Error al eliminar el registro en el servidor');

@@ -3,12 +3,15 @@ package com.verry.finanzasapp.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.verry.finanzasapp.network.NetworkModule
@@ -26,24 +29,44 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var serverUrlInput by remember { mutableStateOf(ServerConfig.getServerUrl(context)) }
     var networkStatus by remember { mutableStateOf("") }
 
-    // Estado de Ajustes del Backend
-    var dolarSource by remember { mutableStateOf("oficial") }
+    // Estado de Ajustes del Backend y Cotización
+    var dolarSource by remember { mutableStateOf(ServerConfig.getDolarSource(context)) }
+    var dolarRateInput by remember {
+        val currentRate = ServerConfig.getExchangeRate(context)
+        mutableStateOf(if (currentRate % 1.0 == 0.0) currentRate.toInt().toString() else currentRate.toString())
+    }
     var btcSource by remember { mutableStateOf("binance") }
     var uvaSource by remember { mutableStateOf("bcra") }
     var backendStatus by remember { mutableStateOf("") }
-    var isLoadingBackendSettings by remember { mutableStateOf(true) }
+    var isLoadingBackendSettings by remember { mutableStateOf(false) }
+    var isRefreshingRate by remember { mutableStateOf(false) }
 
-    // Cargar ajustes desde el backend al iniciar
+    fun refreshRateForSource(source: String) {
+        scope.launch {
+            isRefreshingRate = true
+            try {
+                val rate = ServerConfig.fetchAndCacheDollarRate(context, source)
+                dolarRateInput = if (rate % 1.0 == 0.0) rate.toInt().toString() else String.format("%.2f", rate)
+            } finally {
+                isRefreshingRate = false
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         isLoadingBackendSettings = true
         try {
             val apiService = NetworkModule.provideApiService(context)
-            val settings = apiService.getSettings()
-            settings["dolar_source"]?.let { dolarSource = it }
-            settings["btc_source"]?.let { btcSource = it }
-            settings["uva_source"]?.let { uvaSource = it }
-        } catch (e: Exception) {
-            e.printStackTrace()
+            val remoteSettings = runCatching { apiService.getSettings() }.getOrDefault(emptyMap())
+            remoteSettings["dolar_source"]?.takeIf { it.isNotBlank() }?.let {
+                dolarSource = it.lowercase()
+                ServerConfig.setDolarSource(context, dolarSource)
+            }
+            remoteSettings["btc_source"]?.takeIf { it.isNotBlank() }?.let { btcSource = it }
+            remoteSettings["uva_source"]?.takeIf { it.isNotBlank() }?.let { uvaSource = it }
+
+            val rate = ServerConfig.fetchAndCacheDollarRate(context, dolarSource)
+            dolarRateInput = if (rate % 1.0 == 0.0) rate.toInt().toString() else String.format("%.2f", rate)
         } finally {
             isLoadingBackendSettings = false
         }
@@ -142,7 +165,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     )
 
                     if (isLoadingBackendSettings) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             CircularProgressIndicator(color = Color(0xFF3B82F6), modifier = Modifier.size(24.dp))
                         }
                     } else {
@@ -151,7 +177,11 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("oficial" to "Oficial", "blue" to "Blue", "mep" to "MEP").forEach { (valKey, label) ->
                                 Button(
-                                    onClick = { dolarSource = valKey },
+                                    onClick = {
+                                        dolarSource = valKey
+                                        ServerConfig.setDolarSource(context, valKey)
+                                        refreshRateForSource(valKey)
+                                    },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (dolarSource == valKey) Color(0xFF3B82F6) else Color(0xFF1E293B)
                                     ),
@@ -159,6 +189,45 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                                 ) {
                                     Text(label, fontSize = 11.sp, color = Color.White)
                                 }
+                            }
+                        }
+
+                        // Cotización actual / editable para transferencias bimonetarias
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = dolarRateInput,
+                                onValueChange = { newVal ->
+                                    val normalized = newVal.replace(',', '.')
+                                    if (normalized.isEmpty() || normalized.all { it.isDigit() || it == '.' }) {
+                                        dolarRateInput = normalized
+                                    }
+                                },
+                                label = { Text("Referencia ARS/USD (${dolarSource.uppercase()})", fontSize = 11.sp) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    focusedBorderColor = Color(0xFF3B82F6),
+                                    unfocusedBorderColor = Color(0xFF232F48)
+                                )
+                            )
+
+                            Button(
+                                onClick = { refreshRateForSource(dolarSource) },
+                                enabled = !isRefreshingRate,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                            ) {
+                                Text(
+                                    text = if (isRefreshingRate) "..." else "Actualizar",
+                                    fontSize = 11.sp,
+                                    color = Color.White
+                                )
                             }
                         }
 
@@ -204,14 +273,18 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                             onClick = {
                                 scope.launch {
                                     backendStatus = "Guardando en servidor..."
+                                    ServerConfig.setDolarSource(context, dolarSource)
+                                    dolarRateInput.toDoubleOrNull()?.takeIf { it > 0.0 }?.let {
+                                        ServerConfig.setExchangeRate(context, it)
+                                    }
                                     try {
                                         val apiService = NetworkModule.provideApiService(context)
                                         apiService.updateSetting(SettingRequest("dolar_source", dolarSource))
                                         apiService.updateSetting(SettingRequest("btc_source", btcSource))
                                         apiService.updateSetting(SettingRequest("uva_source", uvaSource))
-                                        backendStatus = "¡Configuración guardada en PC con éxito!"
+                                        backendStatus = "¡Configuración guardada con éxito!"
                                     } catch (e: Exception) {
-                                        backendStatus = "Error al guardar: ${e.message}"
+                                        backendStatus = "Cotización guardada local. Servidor: ${e.message}"
                                     }
                                 }
                             },
@@ -230,4 +303,3 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 }
-

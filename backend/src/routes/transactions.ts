@@ -24,6 +24,10 @@ export async function handleTransactionsRoutes(req: http.IncomingMessage, res: h
   // --- GET /api/transactions ---
   if (req.method === 'GET' && pathname === '/api/transactions') {
     try {
+      const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const rawLimit = parseInt(parsedUrl.searchParams.get('limit') || '50', 10);
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 5000) : 50;
+
       const transactions = db.prepare(`
         SELECT 
           t.*, 
@@ -34,8 +38,8 @@ export async function handleTransactionsRoutes(req: http.IncomingMessage, res: h
         LEFT JOIN category c ON t.category_uid = c.uid
         WHERE t.isRemoved = 0
         ORDER BY t.date DESC
-        LIMIT 50
-      `).all();
+        LIMIT ?
+      `).all(limit);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(transactions));
@@ -58,7 +62,19 @@ export async function handleTransactionsRoutes(req: http.IncomingMessage, res: h
       const comment = body.comment || body.description || null;
       const date = body.date || new Date().toISOString().split('T')[0];
       const installments = parseInt(body.installments) || 1;
+const client_uid = body.client_uid || body.clientUid || null;
 
+      if (client_uid) {
+        const existingTx = db.prepare(
+          'SELECT uid, type, account_uid, amountInAccountCurrency as amount, date FROM \`transaction\` WHERE client_uid = ? AND isRemoved = 0'
+        ).get(client_uid) as any;
+
+        if (existingTx) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ...existingTx, installments: 1, deduplicated: true }));
+          return true;
+        }
+      }
       if (!type || !account_uid || amount === undefined || amount === null) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'type, account_uid y amount son requeridos.' }));
@@ -77,12 +93,11 @@ export async function handleTransactionsRoutes(req: http.IncomingMessage, res: h
 
       const executeTx = db.transaction(() => {
         // A. Insertar transacción
-        db.prepare(`
+db.prepare(`
           INSERT INTO \`transaction\` 
-            (uid, created, modified, type, account_uid, category_uid, tag, amountInAccountCurrency, accountCurrencyCode, date, comment)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(txUid, now, now, type, account_uid, category_uid, tag, amount, account.currencyCode, date, comment);
-
+            (uid, client_uid, created, modified, type, account_uid, category_uid, tag, amountInAccountCurrency, accountCurrencyCode, date, comment)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(txUid, client_uid, now, now, type, account_uid, category_uid, tag, amount, account.currencyCode, date, comment);
         // B. Si es Tarjeta de Crédito, generar cuotas
         if (account.type === 'credit_card') {
           logWithDate('/api/transactions', 'Gasto en tarjeta de crédito: generando cuotas...');

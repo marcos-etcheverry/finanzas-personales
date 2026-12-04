@@ -1,409 +1,642 @@
 package com.verry.finanzasapp
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import com.verry.finanzasapp.db.AccountEntity
-import com.verry.finanzasapp.db.AppDatabase
-import com.verry.finanzasapp.db.CategoryEntity
-import com.verry.finanzasapp.db.PendingTransactionEntity
-import com.verry.finanzasapp.network.AccountDto
-import com.verry.finanzasapp.network.CategoryDto
-import com.verry.finanzasapp.network.TransactionDto
-import com.verry.finanzasapp.network.NetworkModule
-import com.verry.finanzasapp.network.TransactionRequest
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.time.LocalDate
-import com.verry.finanzasapp.ui.components.OperationTypeSelector
-import com.verry.finanzasapp.ui.components.ExpenseIncomeForm
-import com.verry.finanzasapp.ui.components.TransferForm
-import com.verry.finanzasapp.ui.components.AppHeader
-import com.verry.finanzasapp.ui.components.DashboardScreen
-import com.verry.finanzasapp.ui.components.CardsScreen
+import java.time.format.DateTimeFormatter
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.verry.finanzasapp.db.LocalCreditCardDetailEntity
-import com.verry.finanzasapp.ui.components.AccountsScreen
-import com.verry.finanzasapp.ui.components.CardDetailScreen
-import com.verry.finanzasapp.ui.components.SettingsScreen
-import com.verry.finanzasapp.ui.components.AccountDetailScreen
-import com.verry.finanzasapp.ui.components.TransactionDetailScreen
-import com.verry.finanzasapp.db.LocalTransactionEntity
-import com.verry.finanzasapp.db.LocalCreditCardProjectionEntity
-import com.verry.finanzasapp.network.SettleRequest
-import com.verry.finanzasapp.network.SettleResponse
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.launch
 
+import com.verry.finanzasapp.data.SyncRepository
+import com.verry.finanzasapp.data.LocalSnapshot
+import com.verry.finanzasapp.data.toDto
+import com.verry.finanzasapp.data.toEntity
+import com.verry.finanzasapp.db.AppDatabase
+import com.verry.finanzasapp.db.LocalTransactionEntity
+import com.verry.finanzasapp.db.LocalCreditCardDetailEntity
+import com.verry.finanzasapp.db.LocalCreditCardProjectionEntity
+import com.verry.finanzasapp.db.PendingTransactionEntity
+import com.verry.finanzasapp.network.AccountDto
+import com.verry.finanzasapp.network.CategoryDto
+import com.verry.finanzasapp.network.ServerConfig
+import com.verry.finanzasapp.network.TransactionDto
+import com.verry.finanzasapp.ui.components.AccountDetailScreen
+import com.verry.finanzasapp.ui.components.AccountsScreen
+import com.verry.finanzasapp.ui.components.AppHeader
+import com.verry.finanzasapp.ui.components.CardDetailScreen
+import com.verry.finanzasapp.ui.components.CardsScreen
+import com.verry.finanzasapp.ui.components.CategoryDetailScreen
+import com.verry.finanzasapp.ui.components.DashboardScreen
+import com.verry.finanzasapp.ui.components.ExpenseIncomeForm
+import com.verry.finanzasapp.ui.components.OperationTypeSelector
+import com.verry.finanzasapp.ui.components.SettingsScreen
+import com.verry.finanzasapp.ui.components.TransactionDetailScreen
+import com.verry.finanzasapp.ui.components.TransferForm
+import com.verry.finanzasapp.ui.components.MovementsOverviewScreen
+import com.verry.finanzasapp.ui.components.FastImages
+
+private fun normalizeCurrency(raw: String?): String {
+    val code = (raw ?: "ARS").trim().uppercase()
+    return when {
+        code.contains("USD") || code.contains("US$") || code.contains("DOL") -> "USD"
+        code.contains("EUR") || code.contains("€") -> "EUR"
+        else -> "ARS"
+    }
+}
+
+private fun parseFlexibleDate(raw: String): LocalDate {
+    val clean = raw.trim().take(10)
+    return runCatching { LocalDate.parse(clean, DateTimeFormatter.ofPattern("dd/MM/yy")) }
+        .recoverCatching { LocalDate.parse(clean, DateTimeFormatter.ofPattern("dd/MM/yyyy")) }
+        .recoverCatching { LocalDate.parse(clean, DateTimeFormatter.ISO_LOCAL_DATE) }
+        .getOrElse { LocalDate.now() }
+}
+
+private fun resolveClosingCycleDate(purchaseDate: LocalDate, closingDay: Int): LocalDate {
+    val safeClosingDay = closingDay.coerceIn(1, 28)
+    val baseCycle = if (purchaseDate.dayOfMonth <= safeClosingDay) {
+        purchaseDate
+    } else {
+        purchaseDate.plusMonths(1)
+    }
+    return baseCycle.withDayOfMonth(safeClosingDay)
+}
+
+private fun isCardAccount(acc: AccountDto?): Boolean {
+    val t = acc?.type?.lowercase() ?: ""
+    return t == "credit_card" || t == "tarjeta"
+}
+
+// ---- Rutas ----
+sealed class Screen(val route: String) {
+    object Dashboard     : Screen("dashboard")
+    object Transactions  : Screen("transactions")
+    object Cards         : Screen("cards")
+    object Accounts      : Screen("accounts")
+    object Settings      : Screen("settings")
+}
+
+// ---- Activity ----
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val db = AppDatabase.getDatabase(this)
-
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = Color(0xFF3B82F6),
-                    onPrimary = Color.White,
-                    background = Color(0xFF090D16),
-                    onBackground = Color(0xFFF1F5F9),
-                    surface = Color(0xFF131B2E),
-                    onSurface = Color(0xFFF1F5F9),
-                    surfaceVariant = Color(0xFF131B2E),
+                    primary          = Color(0xFF3B82F6),
+                    onPrimary        = Color.White,
+                    background       = Color(0xFF090D16),
+                    onBackground     = Color(0xFFF1F5F9),
+                    surface          = Color(0xFF131B2E),
+                    onSurface        = Color(0xFFF1F5F9),
+                    surfaceVariant   = Color(0xFF131B2E),
                     onSurfaceVariant = Color(0xFF94A3B8)
                 )
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    color    = MaterialTheme.colorScheme.background
                 ) {
-                    MainScreen(db)
+                    FinanzasApp(db)
                 }
             }
         }
     }
 }
 
+// ---- Raíz composable con carga real de datos ----
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(db: AppDatabase) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var isPrivacyActive by remember { mutableStateOf(false) }
-    var currentTab by remember { mutableStateOf("dashboard") }
-
-    var selectedAccountDetailFromDashboard by remember { mutableStateOf<AccountDto?>(null) }
-    var selectedTransactionDetailType by remember { mutableStateOf<String?>(null) }
-
-    val database = AppDatabase.getDatabase(context)
-    val pendingDao = db.pendingTransactionDao()
-    val accountDao = db.accountDao()
-    val categoryDao = db.categoryDao()
-    val transactionDao = database.transactionDao()
-    val creditCardDao = database.creditCardDao()
-
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+fun FinanzasApp(db: AppDatabase) {
+    val context        = LocalContext.current
+    val scope          = rememberCoroutineScope()
+    val syncRepository = remember { SyncRepository(db, context.applicationContext) }
+    val navController  = rememberNavController()
+    var isAddingMovement by remember { mutableStateOf(false) }
+    val sdf      = SimpleDateFormat("dd/MM/yy", Locale.getDefault())
     val todayStr = sdf.format(Date())
 
-    var accountsList by remember { mutableStateOf<List<AccountDto>>(emptyList()) }
-    var categoriesList by remember { mutableStateOf<List<CategoryDto>>(emptyList()) }
+    // ---- Estado global compartido por todas las pantallas ----
+    var accountsList     by remember { mutableStateOf<List<AccountDto>>(emptyList()) }
+    var categoriesList   by remember { mutableStateOf<List<CategoryDto>>(emptyList()) }
     var transactionsList by remember { mutableStateOf<List<TransactionDto>>(emptyList()) }
-    var selectedPeriod by remember { mutableStateOf("month") }
+    var pendingCount     by remember { mutableStateOf(0) }
+    var isPrivacyActive  by remember { mutableStateOf(false) }
+    var isSyncing        by remember { mutableStateOf(false) }
+    var syncLabel        by remember { mutableStateOf("Local") }
+    var selectedPeriod   by remember { mutableStateOf("month") }
     var selectedCurrency by remember { mutableStateOf("ARS") }
 
-    var operationMode by remember { mutableStateOf("EXPENSE") }
-
-    var selectedAccount by remember { mutableStateOf<AccountDto?>(null) }
+    // Estado del formulario de movimientos
+    var operationMode        by remember { mutableStateOf("EXPENSE") }
+    var selectedAccount      by remember { mutableStateOf<AccountDto?>(null) }
     var selectedMainCategory by remember { mutableStateOf<CategoryDto?>(null) }
-    var selectedSubCategory by remember { mutableStateOf<CategoryDto?>(null) }
-    var tagText by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
+    var selectedSubCategory  by remember { mutableStateOf<CategoryDto?>(null) }
+    var amountText           by remember { mutableStateOf("") }
+    var tagText              by remember { mutableStateOf("") }
+    var commentText          by remember { mutableStateOf("") }
     var selectedInstallments by remember { mutableStateOf(1) }
+    var sourceAccount        by remember { mutableStateOf<AccountDto?>(null) }
+    var targetAccount        by remember { mutableStateOf<AccountDto?>(null) }
+    var transferAmountText   by remember { mutableStateOf("") }
+    var exchangeRateText     by remember { mutableStateOf("") }
+    var isLoading            by remember { mutableStateOf(false) }
 
-    var sourceAccount by remember { mutableStateOf<AccountDto?>(null) }
-    var targetAccount by remember { mutableStateOf<AccountDto?>(null) }
-    var transferAmountText by remember { mutableStateOf("") }
+    // Detalles seleccionados (sub-pantallas dentro del NavHost)
+    var selectedAccountForDetail      by remember { mutableStateOf<AccountDto?>(null) }
+    var selectedCategoryForDetail     by remember { mutableStateOf<CategoryDto?>(null) }
+    var selectedCardDetail            by remember { mutableStateOf<AccountDto?>(null) }
+    var selectedTransactionDetailType by remember { mutableStateOf<String?>(null) }
 
-    var commentText by remember { mutableStateOf("") }
+    val pendingDao     = db.pendingTransactionDao()
+    val accountDao     = db.accountDao()
+    val transactionDao = db.transactionDao()
+    val creditCardDao  = db.creditCardDao()
+
+    // ---- Derivados ----
+    val availableCurrencies by remember { derivedStateOf {
+        accountsList.map { normalizeCurrency(it.currencyCode ?: it.currency) }.distinct()
+    }}
+    val cashAccounts by remember { derivedStateOf {
+        accountsList.filter { val t = it.type?.lowercase() ?: ""; t != "credit_card" && t != "tarjeta" }
+    }}
+    val creditCardsList by remember { derivedStateOf {
+        accountsList.filter { val t = it.type?.lowercase() ?: ""; t == "credit_card" || t == "tarjeta" }
+    }}
+    val isCreditCardSelected by remember { derivedStateOf {
+        selectedAccount?.type?.lowercase() == "credit_card" || selectedAccount?.type?.lowercase() == "tarjeta"
+    }}
+    val targetType by remember { derivedStateOf {
+        if (operationMode == "EXPENSE") "expense" else "income"
+    }}
+    val categoriesByMode by remember { derivedStateOf {
+        categoriesList.filter { (it.type ?: "expense") == targetType }
+    }}
+    val mainCategories by remember { derivedStateOf {
+        categoriesByMode.filter { it.parent_uid.isNullOrBlank() }
+    }}
+    val subCategories by remember { derivedStateOf {
+        categoriesByMode.filter { it.parent_uid == selectedMainCategory?.uid }
+    }}
+
     var dateText by remember { mutableStateOf(todayStr) }
-    var pendingCount by remember { mutableStateOf(0) }
-    var statusText by remember { mutableStateOf("Listo para registrar movimientos") }
-    var isLoading by remember { mutableStateOf(false) }
 
-    val isCreditCardSelected = selectedAccount?.type?.lowercase() == "credit_card" || selectedAccount?.type?.lowercase() == "tarjeta"
-
-    val cashAccounts = accountsList.filter {
-        val t = it.type?.lowercase() ?: ""
-        t != "credit_card" && t != "tarjeta"
-    }
-
-    val creditCardsList = accountsList.filter {
-        val t = it.type?.lowercase() ?: ""
-        t == "credit_card" || t == "tarjeta"
-    }
-
-    val targetType = if (operationMode == "EXPENSE") "expense" else "income"
-    val categoriesByMode = categoriesList.filter { (it.type ?: "expense") == targetType }
-
-    val mainCategories = categoriesByMode.filter { it.parent_uid.isNullOrBlank() }
-    val subCategories = categoriesByMode.filter { it.parent_uid == selectedMainCategory?.uid }
-    var selectedCardDetail by remember { mutableStateOf<AccountDto?>(null) }
-
-    val availableCurrencies = accountsList.map { it.currencyCode ?: it.currency ?: "ARS" }.distinct()
-    var selectedAccountForDetail by remember { mutableStateOf<AccountDto?>(null) }
-    LaunchedEffect(operationMode) {
-        selectedMainCategory = null
-        selectedSubCategory = null
-    }
-
-    fun refreshPendingCount() {
-        scope.launch {
-            pendingCount = pendingDao.getPendingCount()
+    // ---- Helpers ----
+    fun applySnapshot(snapshot: LocalSnapshot) {
+        accountsList     = snapshot.accounts
+        categoriesList   = snapshot.categories
+        transactionsList = snapshot.transactions
+        pendingCount     = snapshot.pendingCount
+        if (selectedAccount == null && snapshot.accounts.isNotEmpty()) {
+            selectedAccount = snapshot.accounts.first()
         }
-    }
 
+        FastImages.preloadIcons(
+            context = context,
+            iconValues = snapshot.accounts.flatMap { listOf(it.icon, it.iconUrl) } +
+                    snapshot.categories.flatMap { listOf(it.icon, it.iconUrl) },
+            scope = scope
+        )
+    }
 
     fun resetForm() {
-        amountText = ""
-        commentText = ""
-        tagText = ""
+        amountText = ""; commentText = ""; tagText = ""
         dateText = todayStr
-        selectedMainCategory = null
-        selectedSubCategory = null
-        sourceAccount = null
-        targetAccount = null
-        transferAmountText = ""
+        selectedMainCategory = null; selectedSubCategory = null
+        selectedInstallments = 1
+        sourceAccount = null; targetAccount = null; transferAmountText = ""; exchangeRateText = ""
     }
 
-    fun loadData() {
+    fun syncWithPc() {
+        if (isSyncing) return
         scope.launch {
-            isLoading = true
-
+            isSyncing = true; syncLabel = "Sincronizando..."
             try {
-                accountsList = accountDao.getLocalAccounts().map { localAcc ->
-                    AccountDto(
-                        id = localAcc.uid,
-                        uid = localAcc.uid,
-                        name = localAcc.name,
-                        title = localAcc.title,
-                        type = localAcc.type ?: "cash",
-                        currency = localAcc.currency,
-                        currencyCode = localAcc.currencyCode,
-                        balance = localAcc.balance,
-                        closing_day = localAcc.closing_day,
-                        due_day = localAcc.due_day
-                    )
+                val result = syncRepository.syncNow()
+                applySnapshot(result.snapshot)
+                syncLabel = when {
+                    result.snapshot.pendingCount > 0 -> "Pendientes ${result.snapshot.pendingCount}"
+                    result.success -> "Sincronizado"
+                    else -> "Sin PC"
                 }
-
-                categoriesList = categoryDao.getLocalCategories().map { localCat ->
-                    CategoryDto(
-                        uid = localCat.uid,
-                        title = localCat.title ?: "Sin categoría",
-                        parent_uid = localCat.parentUid,
-                        type = localCat.type ?: "expense",
-                        icon = localCat.icon
-                    )
-                }
-
-                transactionsList = transactionDao.getLocalTransactions().map { localTx ->
-                    TransactionDto(
-                        uid = localTx.uid,
-                        type = localTx.type,
-                        accountUid = localTx.accountUid,
-                        categoryUid = localTx.categoryUid,
-                        tag = localTx.tag,
-                        amount = localTx.amount,
-                        date = localTx.date,
-                        comment = localTx.comment,
-                        accountTitle = localTx.accountTitle,
-                        categoryTitle = localTx.categoryTitle
-                    )
-                }
-                statusText = "Modo Local (Datos en caché)"
             } catch (e: Exception) {
-                android.util.Log.e("FINANZAS_DEBUG", "Error cargando caché local: ${e.message}")
-            }
-
-            try {
-                val apiService = NetworkModule.provideApiService(context)
-
-                val pendingList = pendingDao.getPendingTransactions()
-                for (pending in pendingList) {
-                    try {
-                        if (pending.type.uppercase() == "PAY_CREDIT_CARD") {
-                            // Sincronizar pago de resumen con el backend (usa targetAccountUid como card_uid y comment como month)
-                            val cardUid = pending.targetAccountUid ?: pending.accountUid
-                            val monthStr = pending.comment ?: ""
-
-                            if (cardUid.isNotBlank() && monthStr.isNotBlank()) {
-                                apiService.settleCreditCard(SettleRequest(month = monthStr, card_uid = cardUid))
-                            }
-                        } else if (pending.type.uppercase() != "TRANSFER") {
-                            val req = TransactionRequest(
-                                type = pending.type,
-                                account_uid = pending.accountUid,
-                                category_uid = pending.categoryUid,
-                                tag = pending.tag,
-                                amount = pending.amount,
-                                comment = pending.comment,
-                                date = pending.date ?: todayStr,
-                                installments = pending.installments
-                            )
-                            apiService.createTransaction(req)
-                        }
-                        pendingDao.deleteTransaction(pending.id)
-                    } catch (e: Exception) {
-                        android.util.Log.e("FINANZAS_DEBUG", "Fallo al sincronizar pendiente: ${e.message}")
-                    }
-                }
-                refreshPendingCount()
-
-                val remoteAccounts = apiService.getAccounts()
-                accountDao.saveAccounts(remoteAccounts.map { it ->
-                    AccountEntity(
-                        uid = it.uid,
-                        title = it.title,
-                        name = it.name,
-                        type = it.type,
-                        currency = it.currency,
-                        currencyCode = it.currencyCode,
-                        balance = it.balance,
-                        closing_day = it.closing_day,
-                        due_day = it.due_day
-                    )
-                })
-                accountsList = remoteAccounts
-
-                val remoteCategories = apiService.getCategories()
-                categoryDao.clearCategories()
-                categoryDao.saveCategories(remoteCategories.map {
-                    CategoryEntity(uid = it.uid, title = it.title ?: "Sin título", parentUid = it.parent_uid, type = it.type ?: "expense", icon = it.icon)
-                })
-                categoriesList = remoteCategories
-
-                val remoteTransactions = apiService.getTransactions()
-                transactionDao.clearTransactions()
-                transactionDao.saveTransactions(remoteTransactions.map { tx ->
-                    LocalTransactionEntity(uid = tx.uid, type = tx.type, accountUid = tx.accountUid, categoryUid = tx.categoryUid, tag = tx.tag, amount = tx.amount ?: 0.0, date = tx.date, comment = tx.comment, accountTitle = tx.accountTitle, categoryTitle = tx.categoryTitle)
-                })
-                transactionsList = remoteTransactions
-
-                statusText = "Sincronizado con PC"
-            } catch (e: Exception) {
-                android.util.Log.e("FINANZAS_DEBUG", "Backend desconectado, operando offline: ${e.message}")
-                statusText = "Modo Offline"
+                syncLabel = "Sin PC"
             } finally {
-                if (selectedAccount == null && accountsList.isNotEmpty()) {
-                    selectedAccount = accountsList.first()
-                }
-                isLoading = false
-                refreshPendingCount()
+                isSyncing = false
             }
         }
     }
 
-    LaunchedEffect(currentTab) {
-        if (currentTab == "cards") {
-            loadData()
+    fun balanceDeltaForTx(tx: TransactionDto): Double {
+        val amt = tx.amount ?: 0.0
+        return when (tx.type.uppercase()) {
+            "INCOME" -> amt
+            "EXPENSE" -> -amt
+            "TRANSFER" -> {
+                val isInbound = tx.uid.contains("_in_") || (tx.comment?.contains("desde", ignoreCase = true) == true)
+                if (isInbound) amt else -amt
+            }
+            else -> 0.0
         }
     }
-    LaunchedEffect(Unit) {
-        loadData()
-    }
-    fun payCardStatement(
-        sourceAcc: AccountDto,
-        cardAcc: AccountDto,
-        monthStr: String,
-        totalAmountToPay: Double
-    ) {
+
+    fun persistAccountsBalances(updatedAccounts: List<AccountDto>) {
+        accountsList = updatedAccounts
+        selectedAccountForDetail?.let { currentDetail ->
+            updatedAccounts.find { it.uid == currentDetail.uid }?.let { updatedDetail ->
+                selectedAccountForDetail = updatedDetail
+            }
+        }
+        selectedCardDetail?.let { currentCard ->
+            updatedAccounts.find { it.uid == currentCard.uid }?.let { updatedCard ->
+                selectedCardDetail = updatedCard
+            }
+        }
         scope.launch {
-            isLoading = true
-            try {
-                // 1. Guardar encolado en pendientes para sincronización posterior
-                pendingDao.insertTransaction(
-                    PendingTransactionEntity(
-                        type = "PAY_CREDIT_CARD",
-                        accountUid = sourceAcc.uid,        // Cuenta pagadora (origen)
-                        targetAccountUid = cardAcc.uid,    // Tarjeta de crédito (destino)
-                        amount = totalAmountToPay,
-                        comment = monthStr,                 // Guardamos el mes "YYYY-MM" en el campo comment
-                        date = todayStr
-                    )
-                )
-
-                // 2. Descontar el dinero localmente de la cuenta pagadora
-                val newSourceBalance = sourceAcc.balance - totalAmountToPay
-                accountsList = accountsList.map { a ->
-                    if (a.uid == sourceAcc.uid) a.copy(balance = newSourceBalance) else a
-                }
-                accountDao.saveAccounts(
-                    accountsList.map { a ->
-                        AccountEntity(
-                            uid = a.uid,
-                            title = a.title ?: a.name ?: "Cuenta",
-                            currencyCode = a.currencyCode ?: a.currency ?: "ARS",
-                            balance = a.balance,
-                            type = a.type ?: "cash",
-                            closing_day = a.closing_day,
-                            due_day = a.due_day
-                        )
-                    }
-                )
-
-                // 3. Marcar las cuotas locales en Room como 'paid'
-                creditCardDao.markInstallmentsAsPaid(cardUid = cardAcc.uid, month = monthStr)
-
-                // 4. Registrar la transacción visible de salida en la cuenta pagadora
-                val txUid = "local_pay_cc_${System.currentTimeMillis()}"
-                transactionDao.saveTransactions(
-                    listOf(
-                        LocalTransactionEntity(
-                            uid = txUid,
-                            type = "EXPENSE",
-                            accountUid = sourceAcc.uid,
-                            categoryUid = null,
-                            tag = "Pago Tarjeta",
-                            amount = totalAmountToPay,
-                            date = todayStr,
-                            comment = "Pago Resumen ${cardAcc.title ?: cardAcc.name} ($monthStr)",
-                            accountTitle = sourceAcc.title ?: sourceAcc.name,
-                            categoryTitle = "Tarjeta de Crédito"
-                        )
-                    )
-                )
-
-                statusText = "¡Resumen $monthStr pagado localmente!"
-                refreshPendingCount()
-
-            } catch (e: Exception) {
-                android.util.Log.e("FINANZAS_DEBUG", "Error al pagar resumen offline: ${e.message}", e)
-                statusText = "Error local: ${e.message}"
-            } finally {
-                isLoading = false
-            }
-
-            // 5. Intentar sincronización con la API si estamos online
-            scope.launch {
-                try {
-                    val apiService = NetworkModule.provideApiService(context)
-                    apiService.settleCreditCard(
-                        SettleRequest(month = monthStr, card_uid = cardAcc.uid)
-                    )
-                    // Si la sincronización tuvo éxito, quitamos la transacción de pendientes
-                    loadData()
-                } catch (e: Exception) {
-                    android.util.Log.d("FINANZAS_DEBUG", "Pago de resumen guardado offline. Pendiente de sync: ${e.message}")
-                }
-            }
+            accountDao.saveAccounts(updatedAccounts.map { it.toEntity() })
         }
     }
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding(),
-        topBar = {
-            AppHeader(
-                isPrivacyActive = isPrivacyActive,
-                onTogglePrivacy = { isPrivacyActive = !isPrivacyActive },
-                syncStatusText = if (isLoading) "Syncing..." else "Sync OK",
-                onSyncClick = { loadData() }
+
+    suspend fun recalculateProjectionsForCard(cardUid: String, cardTitle: String) {
+        val allCardDetails = creditCardDao.getAllDetailsByCard(cardUid)
+        val existingProjections = creditCardDao.getLocalProjections().filter { it.cardUid == cardUid }
+
+        val pendingByMonth = allCardDetails
+            .filter { it.status.equals("pending", ignoreCase = true) }
+            .groupBy { it.month }
+
+        val allMonths = (pendingByMonth.keys + existingProjections.mapNotNull { it.month }).distinct()
+        val rebuiltProjections = allMonths.map { monthKey ->
+            val items = pendingByMonth[monthKey].orEmpty()
+            val exp = items.filter { it.itemType != "income" }.sumOf { it.amount }
+            val inc = items.filter { it.itemType == "income" }.sumOf { it.amount }
+            LocalCreditCardProjectionEntity(
+                id = "${cardUid}_$monthKey",
+                cardUid = cardUid,
+                cardTitle = cardTitle,
+                month = monthKey,
+                totalExpense = exp,
+                totalIncome = inc,
+                netTotal = exp - inc
             )
+        }
+
+        creditCardDao.deleteProjectionsByCard(cardUid)
+        if (rebuiltProjections.isNotEmpty()) {
+            creditCardDao.saveProjections(rebuiltProjections)
+        }
+    }
+
+    suspend fun generateInstallmentsForCardPurchase(
+        txUid: String,
+        cardAcc: AccountDto,
+        totalAmount: Double,
+        cuotas: Int,
+        purchaseDateStr: String,
+        descriptionText: String?,
+        tagValue: String?,
+        subCategoryTitle: String?,
+        mainCategoryTitle: String?
+    ) {
+        val safeCuotas = cuotas.coerceAtLeast(1)
+        val base = totalAmount / safeCuotas
+        val startDate = parseFlexibleDate(purchaseDateStr)
+        val closingDay = cardAcc.closing_day ?: cardAcc.closingDay ?: 28
+        val firstClosingDate = resolveClosingCycleDate(startDate, closingDay)
+
+        val detailsToSave = mutableListOf<LocalCreditCardDetailEntity>()
+        for (i in 1..safeCuotas) {
+            val cycleClosingDate = firstClosingDate.plusMonths((i - 1).toLong())
+            val monthStr = cycleClosingDate.toString().take(7)
+            val cleanDesc = descriptionText?.trim()?.ifBlank { null } ?: "Compra con Tarjeta"
+            detailsToSave.add(
+                LocalCreditCardDetailEntity(
+                    id = "${txUid}_inst_$i",
+                    cardUid = cardAcc.uid,
+                    month = monthStr,
+                    installmentNumber = i,
+                    totalInstallments = safeCuotas,
+                    amount = base,
+                    dueDate = cycleClosingDate.toString(),
+                    status = "pending",
+                    purchaseDate = purchaseDateStr,
+                    description = if (safeCuotas > 1) "$cleanDesc (Cuota $i/$safeCuotas)" else cleanDesc,
+                    tagTitle = tagValue?.ifBlank { null },
+                    subcategoryTitle = subCategoryTitle,
+                    parentCategoryTitle = mainCategoryTitle ?: "Tarjeta",
+                    itemType = "expense"
+                )
+            )
+        }
+        creditCardDao.saveDetails(detailsToSave)
+        recalculateProjectionsForCard(
+            cardUid = cardAcc.uid,
+            cardTitle = cardAcc.title ?: cardAcc.name ?: "Tarjeta"
+        )
+    }
+
+    suspend fun handleDeleteTransaction(tx: TransactionDto): String? {
+        return try {
+            val linkedInstallments = creditCardDao.getDetailsByIdPrefix("${tx.uid}_inst_")
+            val hasPaidInstallments = linkedInstallments.any { it.status.equals("paid", ignoreCase = true) }
+            if (hasPaidInstallments) {
+                return "No podés eliminar este gasto porque tiene cuotas ya incluidas en un resumen pagado."
+            }
+
+            val allCurrentTx = transactionDao.getLocalTransactions().map { it.toDto() }
+            val isTransfer = tx.type.equals("TRANSFER", ignoreCase = true)
+
+            val counterpartTx: TransactionDto? = if (isTransfer) {
+                val baseId = tx.uid
+                    .removePrefix("local_tr_out_")
+                    .removePrefix("local_tr_in_")
+                val targetCounterUid = when {
+                    tx.uid.startsWith("local_tr_out_") -> "local_tr_in_$baseId"
+                    tx.uid.startsWith("local_tr_in_") -> "local_tr_out_$baseId"
+                    else -> null
+                }
+                if (targetCounterUid != null) allCurrentTx.find { it.uid == targetCounterUid } else null
+            } else {
+                null
+            }
+
+            if (linkedInstallments.isNotEmpty()) {
+                val affectedCardUids = linkedInstallments.map { it.cardUid }.distinct()
+                creditCardDao.deleteDetailsByIdPrefix("${tx.uid}_inst_")
+                affectedCardUids.forEach { cUid ->
+                    val cardTitle = accountsList.find { it.uid == cUid }?.let { it.title ?: it.name } ?: "Tarjeta"
+                    recalculateProjectionsForCard(cUid, cardTitle)
+                }
+            }
+
+            val deltasByAccount = mutableMapOf<String, Double>()
+            fun addRevertDelta(item: TransactionDto) {
+                val uid = item.accountUid
+                if (!uid.isNullOrBlank()) {
+                    deltasByAccount[uid] = (deltasByAccount[uid] ?: 0.0) - balanceDeltaForTx(item)
+                }
+            }
+
+            addRevertDelta(tx)
+            counterpartTx?.let { addRevertDelta(it) }
+
+            val nextAccounts = accountsList.map { acc ->
+                val delta = deltasByAccount[acc.uid] ?: 0.0
+                if (delta != 0.0) acc.copy(balance = acc.balance + delta) else acc
+            }
+            persistAccountsBalances(nextAccounts)
+
+            transactionDao.deleteTransactionByUid(tx.uid)
+            counterpartTx?.let { transactionDao.deleteTransactionByUid(it.uid) }
+
+            transactionsList = transactionDao.getLocalTransactions().map { it.toDto() }
+            null
+        } catch (e: Exception) {
+            android.util.Log.e("FINANZAS", "Error eliminando movimiento: ${e.message}", e)
+            "Error al eliminar el movimiento: ${e.message}"
+        }
+    }
+
+    suspend fun handleSaveEditedTransaction(
+        original: TransactionDto,
+        updated: TransactionDto,
+        installments: Int
+    ): String? {
+        return try {
+            val existingInstallments = creditCardDao.getDetailsByIdPrefix("${original.uid}_inst_")
+            if (existingInstallments.any { it.status.equals("paid", ignoreCase = true) }) {
+                return "No podés modificar este gasto porque tiene cuotas ya incluidas en un resumen pagado."
+            }
+
+            val allCurrentTx = transactionDao.getLocalTransactions().map { it.toDto() }
+            val isTransfer = original.type.equals("TRANSFER", ignoreCase = true) ||
+                    updated.type.equals("TRANSFER", ignoreCase = true)
+
+            val counterpartTx: TransactionDto? = if (isTransfer) {
+                val baseId = original.uid
+                    .removePrefix("local_tr_out_")
+                    .removePrefix("local_tr_in_")
+                val targetCounterUid = when {
+                    original.uid.startsWith("local_tr_out_") -> "local_tr_in_$baseId"
+                    original.uid.startsWith("local_tr_in_") -> "local_tr_out_$baseId"
+                    else -> null
+                }
+                if (targetCounterUid != null) allCurrentTx.find { it.uid == targetCounterUid } else null
+            } else {
+                null
+            }
+
+            val updatedCounterpart: TransactionDto? = if (counterpartTx != null) {
+                val isCounterInbound = counterpartTx.uid.contains("_in_") ||
+                        (counterpartTx.comment?.contains("desde", ignoreCase = true) == true)
+                val commentStr = updated.comment.orEmpty()
+                val openIdx = commentStr.lastIndexOf(" (")
+                val closeIdx = if (openIdx >= 0) commentStr.indexOf(')', startIndex = openIdx) else -1
+                val convNote = if (openIdx > 0 && closeIdx == commentStr.length - 1) {
+                    " (${commentStr.substring(openIdx + 2, closeIdx).trim()})"
+                } else {
+                    ""
+                }
+
+                val detailInner = if (convNote.isNotBlank()) convNote.removePrefix(" (").removeSuffix(")") else ""
+                val arrowIdx = detailInner.indexOf("→")
+                val atIdx = detailInner.lastIndexOf('@')
+                val parsedPairAmt = if (arrowIdx >= 0) {
+                    val leftPart = detailInner.substring(0, arrowIdx).trim().split(" ").lastOrNull()?.toDoubleOrNull()
+                    val rightPart = detailInner.substring(arrowIdx + 1, if (atIdx > arrowIdx) atIdx else detailInner.length)
+                        .trim().split(" ").lastOrNull()?.toDoubleOrNull()
+                    if (isCounterInbound) rightPart else leftPart
+                } else {
+                    null
+                }
+
+                val otherAccount = accountsList.find {
+                    it.uid != updated.accountUid && !isCardAccount(it)
+                }
+
+                counterpartTx.copy(
+                    accountUid = otherAccount?.uid ?: counterpartTx.accountUid,
+                    accountTitle = otherAccount?.title ?: otherAccount?.name ?: counterpartTx.accountTitle,
+                    amount = parsedPairAmt ?: updated.amount,
+                    date = updated.date,
+                    comment = if (isCounterInbound) {
+                        "Desde ${updated.accountTitle ?: "Cuenta"}$convNote"
+                    } else {
+                        "A ${updated.accountTitle ?: "Cuenta"}$convNote"
+                    }
+                )
+            } else {
+                null
+            }
+
+            if (existingInstallments.isNotEmpty()) {
+                val oldCardUids = existingInstallments.map { it.cardUid }.distinct()
+                creditCardDao.deleteDetailsByIdPrefix("${original.uid}_inst_")
+                oldCardUids.forEach { oldCardUid ->
+                    val oldCardTitle = accountsList.find { it.uid == oldCardUid }?.let { it.title ?: it.name } ?: "Tarjeta"
+                    recalculateProjectionsForCard(oldCardUid, oldCardTitle)
+                }
+            }
+
+            val updatedCardAcc = accountsList.find { it.uid == updated.accountUid }
+            if (updatedCardAcc != null && isCardAccount(updatedCardAcc) && updated.type.equals("EXPENSE", ignoreCase = true)) {
+                generateInstallmentsForCardPurchase(
+                    txUid = updated.uid,
+                    cardAcc = updatedCardAcc,
+                    totalAmount = updated.amount ?: 0.0,
+                    cuotas = installments.coerceAtLeast(1),
+                    purchaseDateStr = updated.date ?: todayStr,
+                    descriptionText = updated.comment,
+                    tagValue = updated.tag,
+                    subCategoryTitle = null,
+                    mainCategoryTitle = updated.categoryTitle
+                )
+            }
+
+            val deltasByAccount = mutableMapOf<String, Double>()
+            fun addDelta(uid: String?, delta: Double) {
+                if (!uid.isNullOrBlank()) {
+                    deltasByAccount[uid] = (deltasByAccount[uid] ?: 0.0) + delta
+                }
+            }
+
+            addDelta(original.accountUid, -balanceDeltaForTx(original))
+            counterpartTx?.let { addDelta(it.accountUid, -balanceDeltaForTx(it)) }
+
+            addDelta(updated.accountUid, balanceDeltaForTx(updated))
+            updatedCounterpart?.let { addDelta(it.accountUid, balanceDeltaForTx(it)) }
+
+            val nextAccounts = accountsList.map { acc ->
+                val delta = deltasByAccount[acc.uid] ?: 0.0
+                if (delta != 0.0) acc.copy(balance = acc.balance + delta) else acc
+            }
+            persistAccountsBalances(nextAccounts)
+
+            val entitiesToSave = mutableListOf(
+                LocalTransactionEntity(
+                    uid = updated.uid,
+                    type = updated.type,
+                    accountUid = updated.accountUid,
+                    categoryUid = updated.categoryUid,
+                    tag = updated.tag,
+                    amount = updated.amount ?: 0.0,
+                    date = updated.date,
+                    comment = updated.comment,
+                    accountTitle = updated.accountTitle,
+                    categoryTitle = updated.categoryTitle
+                )
+            )
+            updatedCounterpart?.let { cp ->
+                entitiesToSave.add(
+                    LocalTransactionEntity(
+                        uid = cp.uid,
+                        type = cp.type,
+                        accountUid = cp.accountUid,
+                        categoryUid = cp.categoryUid,
+                        tag = cp.tag,
+                        amount = cp.amount ?: 0.0,
+                        date = cp.date,
+                        comment = cp.comment,
+                        accountTitle = cp.accountTitle,
+                        categoryTitle = cp.categoryTitle
+                    )
+                )
+            }
+
+            transactionDao.saveTransactions(entitiesToSave)
+            transactionsList = transactionDao.getLocalTransactions().map { it.toDto() }
+            null
+        } catch (e: Exception) {
+            android.util.Log.e("FINANZAS", "Error editando movimiento: ${e.message}", e)
+            "Error al guardar los cambios: ${e.message}"
+        }
+    }
+
+    // ---- Carga inicial de datos locales ----
+    LaunchedEffect(Unit) {
+        try {
+            val snapshot = syncRepository.loadLocal()
+            applySnapshot(snapshot)
+            syncLabel = if (snapshot.pendingCount > 0) "Pendientes ${snapshot.pendingCount}" else "Local"
+        } catch (e: Exception) {
+            android.util.Log.e("FINANZAS", "Error cargando datos locales: ${e.message}")
+        }
+    }
+
+    LaunchedEffect(operationMode) {
+        selectedMainCategory = null; selectedSubCategory = null
+    }
+
+    // ---- Cálculos para Dashboard ----
+    val currentDate = LocalDate.now()
+    val currencyAccounts by remember { derivedStateOf {
+        accountsList.filter {
+            normalizeCurrency(it.currencyCode ?: it.currency) == normalizeCurrency(selectedCurrency)
+        }
+    }}
+    val currencyAccountUids by remember { derivedStateOf {
+        currencyAccounts.map { it.uid }.toHashSet()
+    }}
+    val filteredTransactions by remember { derivedStateOf {
+        transactionsList.filter { tx ->
+            try {
+                if (!currencyAccountUids.contains(tx.accountUid)) return@filter false
+                val txDate = parseFlexibleDate(tx.date ?: todayStr)
+                when (selectedPeriod) {
+                    "week"  -> {
+                        val s = currentDate.with(java.time.DayOfWeek.MONDAY)
+                        val e = currentDate.with(java.time.DayOfWeek.SUNDAY)
+                        !txDate.isBefore(s) && !txDate.isAfter(e)
+                    }
+                    "month" -> txDate.year == currentDate.year && txDate.month == currentDate.month
+                    "year"  -> txDate.year == currentDate.year
+                    else    -> true
+                }
+            } catch (e: Exception) { false }
+        }
+    }}
+    val calculatedIncome   by remember { derivedStateOf { filteredTransactions.filter { it.type.uppercase() == "INCOME"  }.sumOf { it.amount ?: 0.0 } }}
+    val calculatedExpense  by remember { derivedStateOf { filteredTransactions.filter { it.type.uppercase() == "EXPENSE" }.sumOf { it.amount ?: 0.0 } }}
+    val calculatedNetWorth by remember { derivedStateOf { currencyAccounts.sumOf { it.balance } }}
+    val navBackStack by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStack?.destination?.route
+
+    // ---- UI ----
+    Scaffold(
+        modifier = Modifier.fillMaxSize().systemBarsPadding(),
+        topBar = {
+            if (currentRoute == Screen.Dashboard.route) {
+                AppHeader(
+                    isPrivacyActive = isPrivacyActive,
+                    onTogglePrivacy = { isPrivacyActive = !isPrivacyActive },
+                    syncStatusText  = if (isSyncing) "Sincronizando..." else syncLabel,
+                    pendingCount    = pendingCount,
+                    onSyncClick     = { syncWithPc() }
+                )
+            }
         },
         bottomBar = {
             NavigationBar(
@@ -411,38 +644,40 @@ fun MainScreen(db: AppDatabase) {
                 tonalElevation = 8.dp
             ) {
                 val items = listOf(
-                    Triple("dashboard", "Inicio", Icons.Rounded.Home),
-                    Triple("transactions", "Movs", Icons.Rounded.ReceiptLong),
-                    Triple("cards", "Tarjetas", Icons.Rounded.CreditCard),
-                    Triple("accounts", "Cuentas", Icons.Rounded.AccountBalance),
-                    Triple("analytics", "Análisis", Icons.Rounded.BarChart),
-                    Triple("settings", "Ajustes", Icons.Rounded.Settings)
+                    Triple(Screen.Dashboard,    "Inicio",    Icons.Rounded.Home),
+                    Triple(Screen.Transactions, "Movs",      Icons.Rounded.ReceiptLong),
+                    Triple(Screen.Cards,        "Tarjetas",  Icons.Rounded.CreditCard),
+                    Triple(Screen.Accounts,     "Cuentas",   Icons.Rounded.AccountBalance),
+                    Triple(Screen.Settings,     "Ajustes",   Icons.Rounded.Settings)
                 )
-                items.forEach { (tabKey, title, icon) ->
-                    val isSelected = currentTab == tabKey
+                items.forEach { (screen, label, icon) ->
                     NavigationBarItem(
-                        selected = isSelected,
-                        onClick = { currentTab = tabKey },
-                        icon = {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = title,
-                                modifier = Modifier.size(20.dp)
-                            )
+                        selected = currentRoute == screen.route,
+                        onClick  = {
+                            selectedCardDetail = null
+                            selectedAccountForDetail = null
+                            selectedCategoryForDetail = null
+                            selectedTransactionDetailType = null
+                            isAddingMovement = false
+                            navController.navigate(screen.route) {
+                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState    = true
+                            }
                         },
+                        icon  = { Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp)) },
                         label = {
                             Text(
-                                text = title,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                label, fontSize = 10.sp,
+                                fontWeight = if (currentRoute == screen.route) FontWeight.Bold else FontWeight.Normal
                             )
                         },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color(0xFF3B82F6),
+                            selectedIconColor   = Color(0xFF3B82F6),
                             unselectedIconColor = Color(0xFF94A3B8),
-                            selectedTextColor = Color(0xFF3B82F6),
+                            selectedTextColor   = Color(0xFF3B82F6),
                             unselectedTextColor = Color(0xFF94A3B8),
-                            indicatorColor = Color(0xFF1E293B)
+                            indicatorColor      = Color(0xFF1E293B)
                         )
                     )
                 }
@@ -450,517 +685,318 @@ fun MainScreen(db: AppDatabase) {
         },
         containerColor = Color(0xFF090D16)
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+        NavHost(
+            navController    = navController,
+            startDestination = Screen.Transactions.route,
+            modifier         = Modifier.padding(innerPadding),
+            enterTransition  = { fadeIn(animationSpec = tween(150)) },
+            exitTransition   = { fadeOut(animationSpec = tween(150)) }
         ) {
-            when (currentTab) {
-                "dashboard" -> {
-                    if (selectedAccountDetailFromDashboard != null) {
-                        AccountDetailScreen(
-                            account = selectedAccountDetailFromDashboard!!,
-                            transactionsList = transactionsList,
-                            onBackClick = { selectedAccountDetailFromDashboard = null },
-                            isPrivacyActive = isPrivacyActive,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else if (selectedTransactionDetailType != null) {
-                        val isInc = selectedTransactionDetailType == "INCOME"
-                        val titleText = if (isInc) "Detalle de Ingresos" else "Detalle de Gastos"
-
-                        val currencyAccounts = accountsList.filter {
-                            (it.currencyCode ?: it.currency ?: "ARS").uppercase() == selectedCurrency.uppercase()
-                        }
-                        val currencyAccountUids = currencyAccounts.map { it.uid }
-
-                        val currentDate = LocalDate.now()
-                        val periodFilteredTransactions = transactionsList.filter { tx ->
-                            try {
-                                val matchesCurrency = currencyAccountUids.contains(tx.accountUid)
-                                if (!matchesCurrency) return@filter false
-
-                                val rawDate = tx.date ?: todayStr
-                                val parts = rawDate.split("-")
-                                val txDate = if (parts.size == 3) {
-                                    LocalDate.of(parts[0].toInt(), parts[1].padStart(2, '0').toInt(), parts[2].padStart(2, '0').toInt())
-                                } else {
-                                    LocalDate.now()
-                                }
-
-                                val matchesPeriod = when (selectedPeriod) {
-                                    "week" -> {
-                                        val startOfWeek = currentDate.with(java.time.DayOfWeek.MONDAY)
-                                        val endOfWeek = currentDate.with(java.time.DayOfWeek.SUNDAY)
-                                        !txDate.isBefore(startOfWeek) && !txDate.isAfter(endOfWeek)
-                                    }
-                                    "month" -> txDate.year == currentDate.year && txDate.month == currentDate.month
-                                    "year" -> txDate.year == currentDate.year
-                                    else -> true
-                                }
-                                matchesPeriod && tx.type.uppercase() == selectedTransactionDetailType
-                            } catch (e: Exception) {
-                                false
-                            }
-                        }
-
-                        val totalSum = periodFilteredTransactions.sumOf { it.amount ?: 0.0 }
-
-                        TransactionDetailScreen(
-                            title = titleText,
-                            transactions = periodFilteredTransactions,
-                            totalAmount = totalSum,
-                            onBackClick = { selectedTransactionDetailType = null },
-                            isPrivacyActive = isPrivacyActive,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        val currencyAccounts = accountsList.filter {
-                            (it.currencyCode ?: it.currency ?: "ARS").uppercase() == selectedCurrency.uppercase()
-                        }
-                        val currencyAccountUids = currencyAccounts.map { it.uid }
-
-                        val currentDate = LocalDate.now()
-                        val filteredTransactions = transactionsList.filter { tx ->
-                            try {
-                                val matchesCurrency = currencyAccountUids.contains(tx.accountUid)
-                                if (!matchesCurrency) return@filter false
-
-                                val rawDate = tx.date ?: todayStr
-                                val parts = rawDate.split("-")
-                                val txDate = if (parts.size == 3) {
-                                    LocalDate.of(parts[0].toInt(), parts[1].padStart(2, '0').toInt(), parts[2].padStart(2, '0').toInt())
-                                } else {
-                                    LocalDate.now()
-                                }
-
-                                when (selectedPeriod) {
-                                    "week" -> {
-                                        val startOfWeek = currentDate.with(java.time.DayOfWeek.MONDAY)
-                                        val endOfWeek = currentDate.with(java.time.DayOfWeek.SUNDAY)
-                                        !txDate.isBefore(startOfWeek) && !txDate.isAfter(endOfWeek)
-                                    }
-                                    "month" -> txDate.year == currentDate.year && txDate.month == currentDate.month
-                                    "year" -> txDate.year == currentDate.year
-                                    else -> true
-                                }
-                            } catch (e: Exception) {
-                                false
-                            }
-                        }
-
-                        val calculatedIncome = filteredTransactions.filter { it.type.uppercase() == "INCOME" }.sumOf { it.amount ?: 0.0 }
-                        val calculatedExpense = filteredTransactions.filter { it.type.uppercase() == "EXPENSE" }.sumOf { it.amount ?: 0.0 }
-                        val calculatedNetWorth = currencyAccounts.sumOf { it.balance }
-
-                        DashboardScreen(
-                            accountsList = accountsList,
-                            netWorth = calculatedNetWorth,
-                            totalIncome = calculatedIncome,
-                            totalExpense = calculatedExpense,
-                            selectedPeriod = selectedPeriod,
-                            onPeriodSelected = { selectedPeriod = it },
-                            selectedCurrency = selectedCurrency,
-                            availableCurrencies = availableCurrencies,
-                            onCurrencySelected = { selectedCurrency = it },
-                            onAccountSelected = { selectedAccountDetailFromDashboard = it },
-                            onIncomeClick = { selectedTransactionDetailType = "INCOME" },
-                            onExpenseClick = { selectedTransactionDetailType = "EXPENSE" },
-                            isPrivacyActive = isPrivacyActive,
-                            modifier = Modifier.fillMaxSize()
-                        )
+            // ---- DASHBOARD ----
+            composable(Screen.Dashboard.route) {
+                if (selectedAccountForDetail != null) {
+                    AccountDetailScreen(
+                        account                 = selectedAccountForDetail!!,
+                        transactionsList        = transactionsList,
+                        onBackClick             = { selectedAccountForDetail = null },
+                        isPrivacyActive         = isPrivacyActive,
+                        modifier                = Modifier.fillMaxSize(),
+                        accountsList            = accountsList,
+                        categoriesList          = categoriesList,
+                        onDeleteTransaction     = { handleDeleteTransaction(it) },
+                        onSaveEditedTransaction = { orig, upd, inst -> handleSaveEditedTransaction(orig, upd, inst) }
+                    )
+                } else if (selectedTransactionDetailType != null) {
+                    val isInc  = selectedTransactionDetailType == "INCOME"
+                    val period = filteredTransactions.filter {
+                        it.type.uppercase() == selectedTransactionDetailType
                     }
+                    TransactionDetailScreen(
+                        title           = if (isInc) "Detalle de Ingresos" else "Detalle de Gastos",
+                        transactions    = period,
+                        totalAmount     = period.sumOf { it.amount ?: 0.0 },
+                        onBackClick     = { selectedTransactionDetailType = null },
+                        isPrivacyActive = isPrivacyActive,
+                        modifier        = Modifier.fillMaxSize()
+                    )
+                } else {
+                    DashboardScreen(
+                        accountsList        = accountsList,
+                        netWorth            = calculatedNetWorth,
+                        totalIncome         = calculatedIncome,
+                        totalExpense        = calculatedExpense,
+                        selectedPeriod      = selectedPeriod,
+                        onPeriodSelected    = { selectedPeriod = it },
+                        selectedCurrency    = selectedCurrency,
+                        availableCurrencies = availableCurrencies,
+                        onCurrencySelected  = { selectedCurrency = it },
+                        onAccountSelected   = { selectedAccountForDetail = it },
+                        onIncomeClick       = { selectedTransactionDetailType = "INCOME" },
+                        onExpenseClick      = { selectedTransactionDetailType = "EXPENSE" },
+                        isPrivacyActive     = isPrivacyActive,
+                        modifier            = Modifier.fillMaxSize()
+                    )
                 }
-                "transactions" -> {
+            }
+
+            // ---- MOVIMIENTOS ----
+            composable(Screen.Transactions.route) {
+                if (!isAddingMovement) {
+                    MovementsOverviewScreen(
+                        transactionsList = transactionsList,
+                        categoriesList   = categoriesList,
+                        accountsList     = accountsList,
+                        isPrivacyActive  = isPrivacyActive,
+                        onAddClick       = { isAddingMovement = true },
+                        modifier         = Modifier.fillMaxSize()
+                    )
+                } else {
                     Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier = Modifier.fillMaxSize().padding(16.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = { isAddingMovement = false },
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(
+                                    text = "← Volver al resumen",
+                                    color = Color(0xFF3B82F6),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
                         OperationTypeSelector(
-                            selectedMode = operationMode,
+                            selectedMode   = operationMode,
                             onModeSelected = { operationMode = it }
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF232F48))
+                            colors   = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
+                            border   = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF232F48))
                         ) {
                             if (operationMode == "EXPENSE" || operationMode == "INCOME") {
                                 ExpenseIncomeForm(
-                                    operationMode = operationMode,
-                                    accountsList = accountsList,
-                                    selectedAccount = selectedAccount,
-                                    onAccountSelected = { selectedAccount = it },
-                                    isCreditCardSelected = isCreditCardSelected,
-                                    selectedInstallments = selectedInstallments,
+                                    operationMode          = operationMode,
+                                    accountsList           = accountsList,
+                                    selectedAccount        = selectedAccount,
+                                    onAccountSelected      = { selectedAccount = it },
+                                    isCreditCardSelected   = isCreditCardSelected,
+                                    selectedInstallments   = selectedInstallments,
                                     onInstallmentsSelected = { selectedInstallments = it },
-                                    mainCategories = mainCategories,
-                                    selectedMainCategory = selectedMainCategory,
-                                    onMainCategorySelected = { selectedMainCategory = it },
-                                    subCategories = subCategories,
-                                    selectedSubCategory = selectedSubCategory,
-                                    onSubCategorySelected = { selectedSubCategory = it },
-                                    amountText = amountText,
-                                    onAmountChange = { amountText = it },
-                                    dateText = dateText,
-                                    onDateChange = { dateText = it },
-                                    tagText = tagText,
-                                    onTagChange = { tagText = it },
-                                    commentText = commentText,
-                                    onCommentChange = { commentText = it },
-                                    isLoading = isLoading,
+                                    mainCategories         = mainCategories,
+                                    selectedMainCategory   = selectedMainCategory,
+                                    onMainCategorySelected = {
+                                        selectedMainCategory = it
+                                        selectedSubCategory = null
+                                    },
+                                    subCategories          = subCategories,
+                                    selectedSubCategory    = selectedSubCategory,
+                                    onSubCategorySelected  = { selectedSubCategory = it },
+                                    amountText             = amountText,
+                                    onAmountChange         = { amountText = it },
+                                    dateText               = dateText,
+                                    onDateChange           = { dateText = it },
+                                    tagText                = tagText,
+                                    onTagChange            = { tagText = it },
+                                    commentText            = commentText,
+                                    onCommentChange        = { commentText = it },
+                                    isLoading              = isLoading,
                                     onSubmit = {
-                                        val acc = selectedAccount
+                                        val acc    = selectedAccount
                                         val amount = amountText.toDoubleOrNull()
-                                        val categoryUidToSend = selectedSubCategory?.uid ?: selectedMainCategory?.uid
-                                        val targetDate = dateText.ifBlank { todayStr }
+                                        val catUid = selectedSubCategory?.uid ?: selectedMainCategory?.uid
+                                        val tDate  = dateText.ifBlank { todayStr }
+                                        if (acc == null || amount == null || amount <= 0) return@ExpenseIncomeForm
+                                        scope.launch {
+                                            isLoading = true
+                                            try {
+                                                val isCard = isCardAccount(acc)
+                                                val cuotas = if (isCard) selectedInstallments else 1
+                                                val newTxUid = "local_${System.currentTimeMillis()}"
 
-                                        if (acc == null || amount == null || amount <= 0) {
-                                            statusText = "Verificá la cuenta y el monto."
-                                        } else {
-                                            scope.launch {
-                                                isLoading = true
-                                                val isCard = acc.type?.lowercase() == "credit_card" || acc.type?.lowercase() == "tarjeta"
-                                                val currentInstallmentsCount = if (isCard) selectedInstallments else 1
-
-                                                try {
-                                                    pendingDao.insertTransaction(
-                                                        PendingTransactionEntity(
-                                                            type = operationMode,
-                                                            accountUid = acc.uid,
-                                                            categoryUid = categoryUidToSend,
-                                                            tag = tagText.ifBlank { null },
-                                                            amount = amount,
-                                                            comment = commentText.ifBlank { null },
-                                                            date = targetDate,
-                                                            installments = currentInstallmentsCount
-                                                        )
+                                                pendingDao.insertTransaction(
+                                                    PendingTransactionEntity(
+                                                        clientUid    = newTxUid,
+                                                        type         = operationMode,
+                                                        accountUid   = acc.uid,
+                                                        categoryUid  = catUid,
+                                                        tag          = tagText.ifBlank { null },
+                                                        amount       = amount,
+                                                        comment      = commentText.ifBlank { null },
+                                                        date         = tDate,
+                                                        installments = cuotas
                                                     )
+                                                )
 
-                                                    val newTxUid = "local_${System.currentTimeMillis()}"
-                                                    transactionDao.saveTransactions(
-                                                        listOf(
-                                                            LocalTransactionEntity(
-                                                                uid = newTxUid,
-                                                                type = operationMode,
-                                                                accountUid = acc.uid,
-                                                                categoryUid = categoryUidToSend,
-                                                                tag = tagText.ifBlank { null },
-                                                                amount = amount,
-                                                                date = targetDate,
-                                                                comment = commentText.ifBlank { null },
-                                                                accountTitle = acc.title ?: acc.name,
-                                                                categoryTitle = selectedSubCategory?.title ?: selectedMainCategory?.title ?: "General"
-                                                            )
-                                                        )
+                                                transactionDao.saveTransactions(listOf(
+                                                    LocalTransactionEntity(
+                                                        uid           = newTxUid,
+                                                        type          = operationMode,
+                                                        accountUid    = acc.uid,
+                                                        categoryUid   = catUid,
+                                                        tag           = tagText.ifBlank { null },
+                                                        amount        = amount,
+                                                        date          = tDate,
+                                                        comment       = commentText.ifBlank { null },
+                                                        accountTitle  = acc.title ?: acc.name,
+                                                        categoryTitle = selectedSubCategory?.title ?: selectedMainCategory?.title ?: "General"
                                                     )
+                                                ))
 
-                                                    transactionsList = transactionDao.getLocalTransactions().map { localTx ->
-                                                        TransactionDto(
-                                                            uid = localTx.uid,
-                                                            type = localTx.type,
-                                                            accountUid = localTx.accountUid,
-                                                            categoryUid = localTx.categoryUid,
-                                                            tag = localTx.tag,
-                                                            amount = localTx.amount,
-                                                            date = localTx.date,
-                                                            comment = localTx.comment,
-                                                            accountTitle = localTx.accountTitle,
-                                                            categoryTitle = localTx.categoryTitle
-                                                        )
-                                                    }
+                                                val updatedBalance = if (operationMode == "INCOME") acc.balance + amount else acc.balance - amount
+                                                val updatedAccounts = accountsList.map { a ->
+                                                    if (a.uid == acc.uid) a.copy(balance = updatedBalance) else a
+                                                }
+                                                accountsList = updatedAccounts
+                                                accountDao.saveAccounts(updatedAccounts.map { it.toEntity() })
 
-                                                    val currentBalance = acc.balance
-                                                    val updatedBalance = if (operationMode == "INCOME") currentBalance + amount else currentBalance - amount
-
-                                                    accountDao.saveAccounts(
-                                                        accountsList.map { a ->
-                                                            val b = if (a.uid == acc.uid) updatedBalance else a.balance
-                                                            AccountEntity(
-                                                                uid = a.uid,
-                                                                title = a.title ?: a.name ?: "Cuenta",
-                                                                currencyCode = a.currencyCode ?: a.currency ?: "ARS",
-                                                                balance = b,
-                                                                type = a.type ?: "cash",
-                                                                closing_day = a.closing_day,
-                                                                due_day = a.due_day
-                                                            )
-                                                        }
+                                                if (isCard && operationMode == "EXPENSE") {
+                                                    generateInstallmentsForCardPurchase(
+                                                        txUid = newTxUid,
+                                                        cardAcc = acc,
+                                                        totalAmount = amount,
+                                                        cuotas = cuotas,
+                                                        purchaseDateStr = tDate,
+                                                        descriptionText = commentText,
+                                                        tagValue = tagText,
+                                                        subCategoryTitle = selectedSubCategory?.title,
+                                                        mainCategoryTitle = selectedMainCategory?.title
                                                     )
-
-                                                    accountsList = accountsList.map { a ->
-                                                        if (a.uid == acc.uid) a.copy(balance = updatedBalance) else a
-                                                    }
-
-                                                    statusText = "¡Guardado localmente y reflejado en saldo!"
-                                                    resetForm()
-                                                    refreshPendingCount()
-
-                                                } catch (e: Exception) {
-                                                    android.util.Log.e("FINANZAS_DEBUG", "Error crítico guardando localmente: ${e.message}", e)
-                                                    statusText = "Error local: ${e.message}"
-                                                } finally {
-                                                    isLoading = false
                                                 }
 
-                                                scope.launch {
-                                                    try {
-                                                        val apiService = NetworkModule.provideApiService(context)
-
-                                                        if (isCard) {
-                                                            val baseAmount = amount / currentInstallmentsCount
-                                                            val purchaseTxId = "tx_${System.currentTimeMillis()}"
-
-                                                            for (i in 1..currentInstallmentsCount) {
-                                                                val targetMonthDate = LocalDate.now().plusMonths((i - 1).toLong())
-                                                                val monthStr = targetMonthDate.toString().take(7)
-
-                                                                val existingProjections = creditCardDao.getLocalProjections()
-                                                                val currentProj = existingProjections.find { it.cardUid == acc.uid && it.month == monthStr }
-
-                                                                val newExpense = (currentProj?.totalExpense ?: 0.0) + baseAmount
-                                                                val newNet = newExpense - (currentProj?.totalIncome ?: 0.0)
-
-                                                                creditCardDao.saveProjections(
-                                                                    listOf(
-                                                                        LocalCreditCardProjectionEntity(
-                                                                            id = "${acc.uid}_${monthStr}_$i",
-                                                                            cardUid = acc.uid,
-                                                                            cardTitle = acc.title ?: acc.name ?: "Tarjeta",
-                                                                            month = monthStr,
-                                                                            totalExpense = newExpense,
-                                                                            totalIncome = currentProj?.totalIncome ?: 0.0,
-                                                                            netTotal = newNet
-                                                                        )
-                                                                    )
-                                                                )
-
-                                                                creditCardDao.saveDetails(
-                                                                    listOf(
-                                                                        LocalCreditCardDetailEntity(
-                                                                            //id = "local_card_${System.currentTimeMillis()}_$i",
-                                                                            id = "${purchaseTxId}_installment_$i",
-                                                                            cardUid = acc.uid,
-                                                                            month = monthStr,
-                                                                            installmentNumber = i,
-                                                                            totalInstallments = currentInstallmentsCount,
-                                                                            amount = baseAmount,
-                                                                            dueDate = targetDate,
-                                                                            status = "pending",
-                                                                            purchaseDate = targetDate,
-                                                                            description = "${commentText.ifBlank { "Compra con Tarjeta" }} (Cuota $i/$selectedInstallments)",
-                                                                            tagTitle = tagText.ifBlank { null },
-                                                                            subcategoryTitle = selectedSubCategory?.title,
-                                                                            parentCategoryTitle = selectedMainCategory?.title ?: "Tarjeta",
-                                                                            itemType = "expense"
-                                                                        )
-                                                                    )
-                                                                )
-                                                            }
-                                                        }
-
-                                                        val req = TransactionRequest(
-                                                            type = operationMode,
-                                                            account_uid = acc.uid,
-                                                            category_uid = categoryUidToSend,
-                                                            tag = tagText.ifBlank { null },
-                                                            amount = amount,
-                                                            comment = commentText.ifBlank { null },
-                                                            date = targetDate,
-                                                            installments = currentInstallmentsCount
-                                                        )
-
-                                                        apiService.createTransaction(req)
-
-                                                        val updatedLocalBalance = if (operationMode == "INCOME") acc.balance + amount else acc.balance - amount
-
-                                                        loadData()
-
-                                                        // CORRECCIÓN CLAVE DE SALDO DE TARJETA TRAS RECARGA ONLINE:
-                                                        if (isCard) {
-                                                            accountsList = accountsList.map { a ->
-                                                                if (a.uid == acc.uid && (a.balance == 0.0 || a.balance != updatedLocalBalance)) {
-                                                                    a.copy(balance = updatedLocalBalance)
-                                                                } else {
-                                                                    a
-                                                                }
-                                                            }
-                                                            accountDao.saveAccounts(
-                                                                accountsList.map { a ->
-                                                                    AccountEntity(
-                                                                        uid = a.uid,
-                                                                        title = a.title ?: a.name ?: "Cuenta",
-                                                                        currencyCode = a.currencyCode ?: a.currency ?: "ARS",
-                                                                        balance = a.balance,
-                                                                        type = a.type ?: "cash",
-                                                                        closing_day = a.closing_day,
-                                                                        due_day = a.due_day
-                                                                    )
-                                                                }
-                                                            )
-                                                        }
-
-                                                    } catch (e: Exception) {
-                                                        android.util.Log.d("FINANZAS_DEBUG", "Backend offline o inaccesible: ${e.message}")
-                                                    }
-                                                }
-                                            }
+                                                transactionsList = transactionDao.getLocalTransactions().map { it.toDto() }
+                                                resetForm()
+                                                pendingCount = pendingDao.getPendingCount()
+                                                syncLabel = "Pendientes $pendingCount"
+                                            } catch (e: Exception) {
+                                                android.util.Log.e("FINANZAS", "Error guardando: ${e.message}", e)
+                                            } finally { isLoading = false }
                                         }
                                     }
                                 )
                             } else {
                                 TransferForm(
-                                    cashAccounts = cashAccounts,
-                                    sourceAccount = sourceAccount,
-                                    onSourceSelected = { sourceAccount = it },
-                                    targetAccount = targetAccount,
-                                    onTargetSelected = { targetAccount = it },
+                                    cashAccounts       = cashAccounts,
+                                    sourceAccount      = sourceAccount,
+                                    onSourceSelected   = { sourceAccount = it },
+                                    targetAccount      = targetAccount,
+                                    onTargetSelected   = { targetAccount = it },
                                     transferAmountText = transferAmountText,
-                                    onAmountChange = { transferAmountText = it },
-                                    dateText = dateText,
-                                    onDateChange = { dateText = it },
-                                    commentText = commentText,
-                                    onCommentChange = { commentText = it },
-                                    isLoading = isLoading,
+                                    onAmountChange     = { transferAmountText = it },
+                                    exchangeRateText   = exchangeRateText,
+                                    onExchangeRateChange = { exchangeRateText = it },
+                                    dateText           = dateText,
+                                    onDateChange       = { dateText = it },
+                                    commentText        = commentText,
+                                    onCommentChange    = { commentText = it },
+                                    isLoading          = isLoading,
                                     onSubmit = {
-                                        val src = sourceAccount
-                                        val tgt = targetAccount
+                                        val src    = sourceAccount
+                                        val tgt    = targetAccount
                                         val amount = transferAmountText.toDoubleOrNull()
-                                        val targetDate = dateText.ifBlank { todayStr }
+                                        val tDate  = dateText.ifBlank { todayStr }
+                                        if (src == null || tgt == null || src.uid == tgt.uid || amount == null || amount <= 0.0) return@TransferForm
 
-                                        if (src == null || tgt == null) {
-                                            statusText = "Seleccioná cuenta origen y destino."
-                                        } else if (src.uid == tgt.uid) {
-                                            statusText = "Origen y destino no pueden ser iguales."
-                                        } else if (amount == null || amount <= 0) {
-                                            statusText = "Ingresá un monto válido."
+                                        val srcCurrency = normalizeCurrency(src.currencyCode ?: src.currency)
+                                        val tgtCurrency = normalizeCurrency(tgt.currencyCode ?: tgt.currency)
+                                        val isCross = srcCurrency != tgtCurrency
+                                        val rate = if (isCross) {
+                                            val parsedRate = exchangeRateText.toDoubleOrNull() ?: ServerConfig.getExchangeRate(context)
+                                            if (parsedRate <= 0.0) return@TransferForm
+                                            ServerConfig.setExchangeRate(context, parsedRate)
+                                            parsedRate
                                         } else {
-                                            scope.launch {
-                                                isLoading = true
-                                                try {
-                                                    // 1. Guardar pendiente en la cola offline
-                                                    pendingDao.insertTransaction(
-                                                        PendingTransactionEntity(
-                                                            type = "TRANSFER",
-                                                            accountUid = src.uid,
-                                                            targetAccountUid = tgt.uid,
-                                                            amount = amount,
-                                                            comment = commentText.ifBlank { null },
-                                                            date = targetDate
-                                                        )
-                                                    )
+                                            1.0
+                                        }
 
-                                                    val newSrcBalance = src.balance - amount
-                                                    val newTgtBalance = tgt.balance + amount
+                                        val toAmount = if (!isCross) {
+                                            amount
+                                        } else if (srcCurrency == "ARS" && tgtCurrency == "USD") {
+                                            amount / rate
+                                        } else if (srcCurrency == "USD" && tgtCurrency == "ARS") {
+                                            amount * rate
+                                        } else {
+                                            amount / rate
+                                        }
 
-                                                    // Actualizar saldos en memoria
-                                                    accountsList = accountsList.map { a ->
-                                                        when (a.uid) {
-                                                            src.uid -> a.copy(balance = newSrcBalance)
-                                                            tgt.uid -> a.copy(balance = newTgtBalance)
-                                                            else -> a
-                                                        }
-                                                    }
-
-                                                    // Guardar cuentas actualizadas en Room
-                                                    accountDao.saveAccounts(
-                                                        accountsList.map { a ->
-                                                            AccountEntity(
-                                                                uid = a.uid,
-                                                                title = a.title ?: a.name ?: "Cuenta",
-                                                                currencyCode = a.currencyCode ?: a.currency ?: "ARS",
-                                                                balance = a.balance,
-                                                                type = a.type ?: "cash",
-                                                                closing_day = a.closing_day,
-                                                                due_day = a.due_day
-                                                            )
-                                                        }
-                                                    )
-
-                                                    // 2. Registrar el movimiento en la cuenta SALIENTE (Origen)
-                                                    val baseId = System.currentTimeMillis()
-                                                    val outTxUid = "local_transfer_out_$baseId"
-                                                    val inTxUid = "local_transfer_in_$baseId"
-
-                                                    transactionDao.saveTransactions(
-                                                        listOf(
-                                                            LocalTransactionEntity(
-                                                                uid = outTxUid,
-                                                                type = "TRANSFER",
-                                                                accountUid = src.uid,
-                                                                categoryUid = null,
-                                                                tag = null,
-                                                                amount = amount,
-                                                                date = targetDate,
-                                                                comment = commentText.ifBlank { null } ?: "Transferencia a ${tgt.title ?: tgt.name}",
-                                                                accountTitle = src.title ?: src.name,
-                                                                categoryTitle = "Transferencia"
-                                                            ),
-                                                            // Registrar el movimiento en la cuenta ENTRANTE (Destino)
-                                                            LocalTransactionEntity(
-                                                                uid = inTxUid,
-                                                                type = "TRANSFER",
-                                                                accountUid = tgt.uid,
-                                                                categoryUid = null,
-                                                                tag = null,
-                                                                amount = amount,
-                                                                date = targetDate,
-                                                                comment = commentText.ifBlank { null } ?: "Transferencia desde ${src.title ?: src.name}",
-                                                                accountTitle = tgt.title ?: tgt.name,
-                                                                categoryTitle = "Transferencia"
-                                                            )
-                                                        )
-                                                    )
-
-                                                    // Refrescar la lista de transacciones en memoria
-                                                    transactionsList = transactionDao.getLocalTransactions().map { localTx ->
-                                                        TransactionDto(
-                                                            uid = localTx.uid,
-                                                            type = localTx.type,
-                                                            accountUid = localTx.accountUid,
-                                                            categoryUid = localTx.categoryUid,
-                                                            tag = localTx.tag,
-                                                            amount = localTx.amount,
-                                                            date = localTx.date,
-                                                            comment = localTx.comment,
-                                                            accountTitle = localTx.accountTitle,
-                                                            categoryTitle = localTx.categoryTitle
-                                                        )
-                                                    }
-
-                                                    statusText = "¡Transferencia local registrada con éxito en ambas cuentas!"
-                                                    resetForm()
-                                                    refreshPendingCount()
-
-                                                } catch (e: Exception) {
-                                                    android.util.Log.e("FINANZAS_DEBUG", "Error en transferencia local: ${e.message}", e)
-                                                    statusText = "Error local: ${e.message}"
-                                                } finally {
-                                                    isLoading = false
+                                        scope.launch {
+                                            isLoading = true
+                                            try {
+                                                val conversionNote = if (isCross) {
+                                                    " (${srcCurrency} ${String.format("%.2f", amount)} → ${tgtCurrency} ${String.format("%.2f", toAmount)} @ ${rate})"
+                                                } else {
+                                                    ""
                                                 }
+                                                val finalComment = (commentText.trim().ifBlank { "Transferencia" }) + conversionNote
 
-                                                // Sincronización diferida con el backend si está disponible
-                                                scope.launch {
-                                                    try {
-                                                        val apiService = NetworkModule.provideApiService(context)
-                                                        val transferReq = com.verry.finanzasapp.network.TransferRequest(
-                                                            fromAccountUid = src.uid,
-                                                            toAccountUid = tgt.uid,
-                                                            fromAmount = amount,
-                                                            toAmount = amount,
-                                                            comment = commentText.ifBlank { null },
-                                                            date = targetDate
+                                                pendingDao.insertTransaction(
+                                                    PendingTransactionEntity(
+                                                        type             = "TRANSFER",
+                                                        accountUid       = src.uid,
+                                                        targetAccountUid = tgt.uid,
+                                                        amount           = amount,
+                                                        targetAmount     = toAmount,
+                                                        comment          = finalComment,
+                                                        date             = tDate
+                                                    )
+                                                )
+
+                                                val nowMillis = System.currentTimeMillis()
+                                                transactionDao.saveTransactions(
+                                                    listOf(
+                                                        LocalTransactionEntity(
+                                                            uid           = "local_tr_out_${nowMillis}",
+                                                            type          = "TRANSFER",
+                                                            accountUid    = src.uid,
+                                                            categoryUid   = null,
+                                                            tag           = null,
+                                                            amount        = amount,
+                                                            date          = tDate,
+                                                            comment       = "A ${tgt.title ?: tgt.name ?: tgt.uid}$conversionNote",
+                                                            accountTitle  = src.title ?: src.name,
+                                                            categoryTitle = "Transferencia"
+                                                        ),
+                                                        LocalTransactionEntity(
+                                                            uid           = "local_tr_in_${nowMillis}",
+                                                            type          = "TRANSFER",
+                                                            accountUid    = tgt.uid,
+                                                            categoryUid   = null,
+                                                            tag           = null,
+                                                            amount        = toAmount,
+                                                            date          = tDate,
+                                                            comment       = "Desde ${src.title ?: src.name ?: src.uid}$conversionNote",
+                                                            accountTitle  = tgt.title ?: tgt.name,
+                                                            categoryTitle = "Transferencia"
                                                         )
-                                                        apiService.createTransfer(transferReq)
-                                                        loadData()
-                                                    } catch (e: Exception) {
-                                                        android.util.Log.d("FINANZAS_DEBUG", "Sincronización de transferencia diferida: ${e.message}")
+                                                    )
+                                                )
+
+                                                val newSrc = src.balance - amount
+                                                val newTgt = tgt.balance + toAmount
+                                                val updatedAccounts = accountsList.map { a ->
+                                                    when (a.uid) {
+                                                        src.uid -> a.copy(balance = newSrc)
+                                                        tgt.uid -> a.copy(balance = newTgt)
+                                                        else -> a
                                                     }
                                                 }
-                                            }
+                                                accountsList = updatedAccounts
+                                                accountDao.saveAccounts(updatedAccounts.map { it.toEntity() })
+                                                transactionsList = transactionDao.getLocalTransactions().map { it.toDto() }
+                                                resetForm()
+                                                pendingCount = pendingDao.getPendingCount()
+                                                syncLabel = "Pendientes $pendingCount"
+                                            } catch (e: Exception) {
+                                                android.util.Log.e("FINANZAS", "Error transferencia: ${e.message}", e)
+                                            } finally { isLoading = false }
                                         }
                                     }
                                 )
@@ -968,53 +1004,73 @@ fun MainScreen(db: AppDatabase) {
                         }
                     }
                 }
-                "cards" -> {
-                    if (selectedCardDetail != null) {
-                        CardDetailScreen(
-                            card = selectedCardDetail!!,
-                            onBackClick = { selectedCardDetail = null },
-                            isPrivacyActive = isPrivacyActive,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        CardsScreen(
-                            cardsList = creditCardsList,
-                            onCardClick = { selectedCardDetail = it },
-                            isPrivacyActive = isPrivacyActive,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
-                "accounts" -> {
-                if (selectedAccountForDetail != null) {
-                    AccountDetailScreen(
-                        account = selectedAccountForDetail!!,
-                        transactionsList = transactionsList, // Única y correcta referencia
-                        onBackClick = { selectedAccountForDetail = null },
+            }
+
+            // ---- TARJETAS ----
+            composable(Screen.Cards.route) {
+                if (selectedCardDetail != null) {
+                    CardDetailScreen(
+                        card            = selectedCardDetail!!,
+                        onBackClick     = { selectedCardDetail = null },
                         isPrivacyActive = isPrivacyActive,
-                        modifier = Modifier.fillMaxSize()
+                        onDataChanged   = {
+                            scope.launch {
+                                val snapshot = syncRepository.loadLocal()
+                                applySnapshot(snapshot)
+                            }
+                        }
                     )
                 } else {
-                    AccountsScreen(
-                        accountsList = accountsList,
-                        categoriesList = categoriesList,
-                        isPrivacyActive = isPrivacyActive,
-                        modifier = Modifier.fillMaxSize(),
-                        onAccountClick = { clickedAccount ->
-                            selectedAccountForDetail = clickedAccount
-                        }
+                    CardsScreen(
+                        cardsList       = creditCardsList,
+                        onCardClick     = { selectedCardDetail = it },
+                        isPrivacyActive = isPrivacyActive
                     )
                 }
             }
 
-                "settings" -> {
-                    SettingsScreen(modifier = Modifier.fillMaxSize())
+            // ---- CUENTAS ----
+            composable(Screen.Accounts.route) {
+                if (selectedAccountForDetail != null) {
+                    AccountDetailScreen(
+                        account                 = selectedAccountForDetail!!,
+                        transactionsList        = transactionsList,
+                        onBackClick             = { selectedAccountForDetail = null },
+                        isPrivacyActive         = isPrivacyActive,
+                        modifier                = Modifier.fillMaxSize(),
+                        accountsList            = accountsList,
+                        categoriesList          = categoriesList,
+                        onDeleteTransaction     = { handleDeleteTransaction(it) },
+                        onSaveEditedTransaction = { orig, upd, inst -> handleSaveEditedTransaction(orig, upd, inst) }
+                    )
+                } else if (selectedCategoryForDetail != null) {
+                    CategoryDetailScreen(
+                        category                = selectedCategoryForDetail!!,
+                        allCategories           = categoriesList,
+                        transactionsList        = transactionsList,
+                        onBackClick             = { selectedCategoryForDetail = null },
+                        isPrivacyActive         = isPrivacyActive,
+                        modifier                = Modifier.fillMaxSize(),
+                        accountsList            = accountsList,
+                        onDeleteTransaction     = { handleDeleteTransaction(it) },
+                        onSaveEditedTransaction = { orig, upd, inst -> handleSaveEditedTransaction(orig, upd, inst) }
+                    )
+                } else {
+                    AccountsScreen(
+                        accountsList     = accountsList,
+                        categoriesList   = categoriesList,
+                        onAccountClick   = { selectedAccountForDetail = it },
+                        onCategoryClick  = { selectedCategoryForDetail = it },
+                        isPrivacyActive  = isPrivacyActive,
+                        modifier         = Modifier.fillMaxSize(),
+                        transactionsList = transactionsList
+                    )
                 }
-                else -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(text = "Sección $currentTab en desarrollo...", color = Color(0xFF94A3B8))
-                    }
-                }
+            }
+
+            // ---- AJUSTES ----
+            composable(Screen.Settings.route) {
+                SettingsScreen()
             }
         }
     }

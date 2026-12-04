@@ -13,8 +13,8 @@ import androidx.room.RoomDatabase
         LocalCreditCardProjectionEntity::class,
         LocalCreditCardDetailEntity::class,
         PendingTransactionEntity::class
-               ],
-    version = 16, // Incrementamos versión
+    ],
+    version = 18,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -35,7 +35,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "finanzas_database"
                 )
-                    .fallbackToDestructiveMigration() // Permite recrear la BD si cambia el esquema en desarrollo
+                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance

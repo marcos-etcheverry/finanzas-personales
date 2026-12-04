@@ -9,5 +9,6 @@ data class CategoryEntity(
     val title: String,
     val parentUid: String?,
     val type: String?,
-    val icon: String? = null // <-- Seteado null por defecto para evitar errores de constructor
+    val icon: String? = null,
+    val position: Int = 0
 )

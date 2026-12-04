@@ -20,9 +20,13 @@ export async function handleTransfersRoutes(req: http.IncomingMessage, res: http
     return false;
   }
 
-  // --- GET /api/transfers ---
+// --- GET /api/transfers ---
   if (req.method === 'GET' && pathname === '/api/transfers') {
     try {
+      const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const rawLimit = parseInt(parsedUrl.searchParams.get('limit') || '500', 10);
+      const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 5000) : 500;
+
       const transfers = db.prepare(`
         SELECT 
           tr.*, 
@@ -33,8 +37,8 @@ export async function handleTransfersRoutes(req: http.IncomingMessage, res: http
         JOIN account a2 ON tr.toAccountUid = a2.uid
         WHERE tr.isRemoved = 0
         ORDER BY tr.date DESC
-        LIMIT 50
-      `).all();
+        LIMIT ?
+      `).all(limit);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(transfers));
@@ -50,7 +54,19 @@ export async function handleTransfersRoutes(req: http.IncomingMessage, res: http
     try {
       const body = await parseJsonBody(req);
       const { fromAccountUid, toAccountUid, fromAmount, toAmount, comment, date } = body;
+const client_uid = body.client_uid || body.clientUid || null;
 
+      if (client_uid) {
+        const existingTr = db.prepare(
+          'SELECT uid, fromAccountUid, toAccountUid, fromAmount, toAmount, date FROM transfer WHERE client_uid = ? AND isRemoved = 0'
+        ).get(client_uid) as any;
+
+        if (existingTr) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ...existingTr, deduplicated: true }));
+          return true;
+        }
+      }
       if (!fromAccountUid || !toAccountUid || !fromAmount) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'fromAccountUid, toAccountUid y fromAmount son requeridos.' }));
@@ -94,12 +110,11 @@ export async function handleTransfersRoutes(req: http.IncomingMessage, res: http
           WHERE account_uid = ?
         `).run(balanceChange, now, toAccountUid);
 
-        db.prepare(`
+db.prepare(`
           INSERT INTO transfer 
-            (uid, created, modified, fromAccountUid, toAccountUid, fromAmount, fromCurrencyCode, toAmount, toCurrencyCode, date, comment)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(trUid, now, now, fromAccountUid, toAccountUid, fromAmount, accFrom.currencyCode, finalToAmount, accTo.currencyCode, trDate, comment || null);
-
+            (uid, client_uid, created, modified, fromAccountUid, toAccountUid, fromAmount, fromCurrencyCode, toAmount, toCurrencyCode, date, comment)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(trUid, client_uid, now, now, fromAccountUid, toAccountUid, fromAmount, accFrom.currencyCode, finalToAmount, accTo.currencyCode, trDate, comment || null);
         return { uid: trUid, fromAccountUid, toAccountUid, fromAmount, toAmount: finalToAmount, date: trDate };
       });
 

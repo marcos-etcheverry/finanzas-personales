@@ -14,6 +14,7 @@ data class SettleResponse(
     val updatedCount: Int? = null
 )
 data class TransferRequest(
+    @SerializedName("client_uid") val clientUid: String? = null,
     val fromAccountUid: String,
     val toAccountUid: String,
     val fromAmount: Double,
@@ -21,6 +22,7 @@ data class TransferRequest(
     val comment: String?,
     val date: String?
 )
+
 
 data class CreditCardProjectionDto(
     @SerializedName("card_uid") val cardUid: String?,
@@ -59,11 +61,13 @@ data class AccountDto(
     val balance: Double,
     val iconUrl: String? = null,
     val currency: String? = null,
-    val currencyCode: String? = null,
+    @SerializedName("currency_code", alternate = ["currencyCode"]) val currencyCode: String? = null,
     @SerializedName("closing_day", alternate = ["closingDay"]) val closing_day: Int? = null,
     @SerializedName("due_day", alternate = ["dueDay"]) val due_day: Int? = null,
     val color: String? = null,
-    val icon: String? = null
+    val icon: String? = null,
+    @SerializedName("image_path") val imagePath: String? = null,
+    val position: Int? = null
 ) {
     val closingDay: Int? get() = closing_day
     val dueDay: Int? get() = due_day
@@ -75,10 +79,14 @@ data class CategoryDto(
     val parent_uid: String?,
     val type: String?,
     val iconUrl: String? = null,
-    val icon: String? = null
+    val icon: String? = null,
+    val position: Int? = null
 )
 
+
+
 data class TransactionRequest(
+    @SerializedName("client_uid") val clientUid: String? = null,
     val type: String,
     val account_uid: String,
     val category_uid: String?,
@@ -86,7 +94,7 @@ data class TransactionRequest(
     val amount: Double,
     val comment: String?,
     val date: String,
-    val installments: Int? = null // <--- ¡Agregamos esta línea aquí!
+    val installments: Int? = null
 )
 data class TransactionResponse(
     val uid: String,
@@ -124,6 +132,15 @@ data class CreditCardPurchaseResponse(
     @SerializedName("installments_created") val installmentsCreated: Int,
     @SerializedName("amount_per_installment") val amountPerInstallment: Double
 )
+data class PayCreditCardRequest(
+    @SerializedName("client_uid") val clientUid: String? = null,
+    val month: String,
+    val card_uid: String,
+    val fromAccountUid: String,
+    val amount: Double,
+    val comment: String? = null,
+    val date: String? = null
+)
 
 data class TransactionDto(
     val uid: String,
@@ -138,19 +155,40 @@ data class TransactionDto(
     @SerializedName("category_title") val categoryTitle: String?
 )
 
+data class TransferDto(
+    val uid: String,
+    val fromAccountUid: String?,
+    val toAccountUid: String?,
+    val fromAmount: Double?,
+    val toAmount: Double?,
+    val date: String?,
+    val comment: String?,
+    @SerializedName("from_account_title") val fromAccountTitle: String?,
+    @SerializedName("to_account_title") val toAccountTitle: String?
+)
 
+data class HealthResponse(
+    val status: String? = null,
+    val timestamp: String? = null
+)
 
 interface ApiService {
+    @GET("api/health")
+    suspend fun getHealth(): HealthResponse
+
     @GET("api/accounts")
     suspend fun getAccounts(): List<AccountDto>
-    @GET("accounts") // Asegurate de usar la ruta real del endpoint de cuentas
+    @GET("accounts")
     suspend fun getAccountsRaw(): okhttp3.ResponseBody
 
     @GET("api/categories")
     suspend fun getCategories(): List<CategoryDto>
 
     @GET("api/transactions")
-    suspend fun getTransactions(): List<TransactionDto>
+    suspend fun getTransactions(@Query("limit") limit: Int = 5000): List<TransactionDto>
+
+    @GET("api/transfers")
+    suspend fun getTransfers(): List<TransferDto>
 
     @POST("api/transactions")
     suspend fun createTransaction(@Body request: TransactionRequest): TransactionResponse
@@ -180,7 +218,8 @@ interface ApiService {
 
     @POST("api/credit-cards/purchase")
     suspend fun createCreditCardPurchase(@Body request: CreditCardPurchaseRequest): CreditCardPurchaseResponse
-
+    @POST("api/credit-cards/pay")
+    suspend fun payCreditCard(@Body request: PayCreditCardRequest): Response <Any>
 
     @POST("/api/credit-cards/settle")
     suspend fun settleCreditCard(@Body body: SettleRequest): SettleResponse

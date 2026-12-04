@@ -1,79 +1,74 @@
 export async function render() {
     const container = document.getElementById('app-view');
-    
+
     container.innerHTML = `
-        <div class="view-card" style="display: flex; flex-direction: column; gap: 1.5rem;">
-            <!-- CABECERA Y BOTÓN COLAPSIBLE -->
-            <div style="display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.6); padding: 1.25rem 1.5rem; border: 1px solid var(--border); border-radius: var(--radius); backdrop-filter: blur(8px);">
-                <div>
-                    <h2 style="margin: 0; font-size: 1.4rem; display: flex; align-items: center; gap: 0.5rem;">
-                        📝 Registro de Movimientos
-                    </h2>
-                    <p style="margin: 0.25rem 0 0 0; color: var(--text-muted); font-size: 0.85rem;">
-                        Registra, edita o elimina tus gastos, ingresos o transferencias entre cuentas.
-                    </p>
+        <div class="view-card" style="display: flex; flex-direction: column; gap: 1rem; padding: 1.15rem 1.35rem;">
+            <!-- CABECERA UNIFICADA -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border);">
+                <div style="display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;">
+                    <h2 id="form-mode-title" style="margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.01em;">Movimientos</h2>
+                    <span id="form-currency-badge" style="font-size: 0.74rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; background: rgba(59, 130, 246, 0.14); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3);">ARS · $</span>
                 </div>
-                <button id="btn-toggle-form" style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); color: white; border: none; padding: 0.65rem 1.25rem; border-radius: var(--radius); cursor: pointer; font-weight: 600; font-size: 0.85rem; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); transition: all 0.2s ease;">
-                    + Nuevo Movimiento
+
+                <button id="btn-toggle-form" type="button" style="background: rgba(59, 130, 246, 0.16); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35); padding: 0.42rem 0.85rem; border-radius: 9px; cursor: pointer; font-weight: 700; font-size: 0.8rem; transition: all 0.16s;">
+                    ✕ Ocultar
                 </button>
             </div>
 
-            <!-- FORMULARIO UNIFICADO (CONTENEDOR COLAPSIBLE) -->
-            <div id="form-collapsible-container" style="display: none; background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; box-shadow: 0 8px 32px rgba(0,0,0,0.4);">
-                <h3 id="form-mode-title" style="margin-bottom: 1rem; font-size: 1.1rem; color: var(--accent);">Nuevo Movimiento</h3>
-                
-                <!-- Pestañas Visuales (Tabs) -->
-                <div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem;">
-                    <button type="button" class="mov-tab active" data-type="EXPENSE" style="flex: 1; padding: 0.6rem; border-radius: 6px; border: 2px solid #ef4444; background: rgba(239, 68, 68, 0.15); color: #ef4444; font-weight: bold; cursor: pointer; transition: all 0.2s;">
-                        🔴 Gasto
+            <!-- FORMULARIO UNIFICADO COLAPSIBLE -->
+            <div id="form-collapsible-container" style="display: block;">
+                <!-- Selector de Tipo (Pills compactos) -->
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; margin-bottom: 0.95rem; background: rgba(9, 13, 22, 0.75); padding: 0.28rem; border-radius: 11px; border: 1px solid var(--border);">
+                    <button type="button" class="mov-tab active" data-type="EXPENSE" style="padding: 0.45rem 0.65rem; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.18); color: #f87171; font-weight: 700; font-size: 0.82rem; cursor: pointer; transition: all 0.16s;">
+                        Gasto
                     </button>
-                    <button type="button" class="mov-tab" data-type="INCOME" style="flex: 1; padding: 0.6rem; border-radius: 6px; border: 2px solid #10b981; background: transparent; color: #10b981; font-weight: bold; cursor: pointer; transition: all 0.2s;">
-                        🟢 Ingreso
+                    <button type="button" class="mov-tab" data-type="INCOME" style="padding: 0.45rem 0.65rem; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text-muted); font-weight: 700; font-size: 0.82rem; cursor: pointer; transition: all 0.16s;">
+                        Ingreso
                     </button>
-                    <button type="button" class="mov-tab" data-type="TRANSFER" style="flex: 1; padding: 0.6rem; border-radius: 6px; border: 2px solid #3b82f6; background: transparent; color: #3b82f6; font-weight: bold; cursor: pointer; transition: all 0.2s;">
-                        🔵 Transferencia
+                    <button type="button" class="mov-tab" data-type="TRANSFER" style="padding: 0.45rem 0.65rem; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text-muted); font-weight: 700; font-size: 0.82rem; cursor: pointer; transition: all 0.16s;">
+                        Transferencia
                     </button>
                 </div>
 
-                <form id="movement-form" style="display: flex; flex-direction: column; gap: 1rem; border-top: 1px dashed var(--border); padding-top: 1rem;">
+                <form id="movement-form" style="display: flex; flex-direction: column; gap: 0.95rem;">
                     <input type="hidden" id="edit-uid" value="">
                     <input type="hidden" id="edit-kind" value="">
                     <input type="hidden" id="mov-current-type" value="EXPENSE">
 
-                    <!-- Campos comunes para Gasto / Ingreso -->
-                    <div id="section-standard" style="display: flex; flex-direction: column; gap: 1rem;">
-                        
-                        <!-- Monto, Moneda y Fecha -->
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1.5fr; gap: 0.75rem; align-items: center;">
-                            <div>
-                                <label style="display: block; font-size: 0.81rem; margin-bottom: 0.3rem;">Monto:</label>
-                                <input type="number" step="0.01" id="mov-amount" placeholder="0.00" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                    <!-- SECCIÓN GASTO / INGRESO -->
+                    <div id="section-standard" style="display: flex; flex-direction: column; gap: 0.95rem;">
+                        <!-- Fila alineada: Ícono Categoría + Símbolo + Monto + Combo Cuenta + Fecha -->
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; background: rgba(9, 13, 22, 0.65); border: 1px solid var(--border); border-radius: 13px; padding: 0.75rem 0.95rem;">
+                            <div id="selected-category-badge" style="width: 52px; height: 52px; border-radius: 13px; background: rgba(30, 41, 59, 0.9); border: 1.5px solid rgba(59, 130, 246, 0.55); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;">
+                                <span style="font-size: 1.5rem;">📁</span>
                             </div>
-                            <div>
-                                <label style="display: block; font-size: 0.81rem; margin-bottom: 0.3rem;">Moneda:</label>
-                                <select id="mov-currency" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
-                                    <option value="$" selected>$</option>
-                                    <option value="USD">USD</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style="display: block; font-size: 0.81rem; margin-bottom: 0.3rem;">Fecha:</label>
-                                <input type="date" id="mov-date" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
-                            </div>
-                        </div>
 
-                        <!-- Selector visual de cuenta con imagen/icono -->
-                        <div>
-                            <label style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem; font-weight: bold;">Cuenta:</label>
+                            <div style="display: flex; align-items: baseline; gap: 0.4rem; flex: 1; min-width: 130px;">
+                                <span id="std-currency-symbol" style="font-size: 1.65rem; font-weight: 800; color: #94a3b8; user-select: none;">$</span>
+                                <input type="number" step="0.01" id="mov-amount" placeholder="0.00" style="width: 100%; min-width: 90px; background: transparent; border: none; outline: none; color: var(--text); font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; padding: 0;">
+                            </div>
+
                             <input type="hidden" id="mov-account" value="">
-                            <div id="account-selector-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.5rem; max-height: 140px; overflow-y: auto; padding: 0.2rem;">
-                                <span style="color: var(--text-muted); font-size: 0.8rem;">Cargando cuentas...</span>
+                            <div id="account-combo-wrapper" class="account-combo-root" data-target-input="mov-account" data-combo-key="std" style="position: relative; flex: 0 1 250px; min-width: 210px;">
+                                <button type="button" id="account-combo-trigger" class="account-combo-trigger" style="width: 100%; padding: 0.5rem 0.7rem; border-radius: 11px; border: 1px solid var(--border); background: rgba(15, 23, 42, 0.85); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; text-align: left; box-sizing: border-box;">
+                                    <div id="account-combo-selected" class="account-combo-selected" style="display: flex; align-items: center; gap: 0.55rem; min-width: 0; flex: 1;">
+                                        <span style="color: var(--text-muted); font-size: 0.82rem;">Cargando cuentas...</span>
+                                    </div>
+                                    <span style="color: var(--text-muted); font-size: 0.76rem; flex-shrink: 0;">▾</span>
+                                </button>
+                                <div id="account-combo-menu" class="account-combo-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40; background: #0f172a; border: 1px solid var(--border); border-radius: 12px; padding: 0.35rem; max-height: 260px; overflow-y: auto; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);"></div>
+                            </div>
+
+                            <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border); border-radius: 11px; padding: 0.38rem 0.6rem; display: flex; flex-direction: column; justify-content: center; flex-shrink: 0;">
+                                <label for="mov-date" style="display: block; font-size: 0.64rem; color: var(--text-muted); margin-bottom: 0.08rem; text-transform: uppercase; letter-spacing: 0.04em;">Fecha</label>
+                                <input type="date" id="mov-date" style="background: transparent; border: none; outline: none; color: var(--text); font-size: 0.82rem; padding: 0;">
                             </div>
                         </div>
 
-                        <div id="installments-container" style="display: none; margin-top: 0.5rem; border-top: 1px dashed var(--border); padding-top: 0.5rem;">
-                            <label style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem; font-weight: bold; color: var(--accent);">Cantidad de Cuotas:</label>
-                            <select id="mov-installments" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                        <!-- Cuotas (solo gasto con tarjeta de crédito) -->
+                        <div id="installments-container" style="display: none; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.28); border-radius: 12px; padding: 0.75rem 0.95rem;">
+                            <label for="mov-installments" style="display: block; font-size: 0.78rem; font-weight: 700; color: #60a5fa; margin-bottom: 0.3rem;">Cuotas (Tarjeta de crédito)</label>
+                            <select id="mov-installments" style="width: 100%; padding: 0.5rem 0.65rem; border-radius: 8px; border: 1px solid var(--border); background: rgba(9, 13, 22, 0.9); color: var(--text); font-size: 0.85rem;">
                                 <option value="1">1 pago</option>
                                 <option value="2">2 cuotas</option>
                                 <option value="3">3 cuotas</option>
@@ -82,82 +77,153 @@ export async function render() {
                             </select>
                         </div>
 
-                        <!-- Carruseles de Categorías y Subcategorías -->
-                        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; background: rgba(15, 23, 42, 0.4); padding: 0.75rem; border-radius: 6px; border: 1px solid var(--border);">
-                            <div>
-                                <label style="display: block; font-size: 0.8rem; margin-bottom: 0.3rem; font-weight: bold; color: var(--accent);">Categoría:</label>
-                                <input type="hidden" id="mov-selected-category" value="">
-                                <div id="category-carousel" style="display: flex; gap: 0.5rem; overflow-x: auto; flex-wrap: nowrap; padding: 0.5rem 0; scrollbar-width: thin;">
-                                    <span style="font-size: 0.8rem; color: var(--text-muted); font-style: italic;">Cargando...</span>
-                                </div>
+                        <!-- Categorías principales con imágenes grandes -->
+                        <div style="display: flex; flex-direction: column; gap: 0.45rem; background: rgba(9, 13, 22, 0.55); padding: 0.85rem 0.95rem; border-radius: 13px; border: 1px solid var(--border);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                                <label style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Categoría</label>
+                                <div id="selected-subcategory-pill" style="display: none; align-items: center; gap: 0.4rem; font-size: 0.74rem; color: #34d399; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); padding: 0.15rem 0.55rem; border-radius: 999px;"></div>
                             </div>
-                            <div>
-                                <label style="display: block; font-size: 0.8rem; margin-bottom: 0.3rem; font-weight: bold; color: var(--text-muted);">Subcategoría (Opcional):</label>
-                                <input type="hidden" id="mov-selected-subcategory" value="">
-                                <div id="subcategory-carousel" style="display: flex; gap: 0.5rem; overflow-x: auto; flex-wrap: nowrap; padding: 0.5rem 0; scrollbar-width: thin;">
-                                    <span style="font-size: 0.8rem; color: var(--text-muted); font-style: italic;">Selecciona una categoría</span>
-                                </div>
+                            <input type="hidden" id="mov-selected-category" value="">
+                            <input type="hidden" id="mov-selected-subcategory" value="">
+                            <div id="category-carousel" style="display: flex; gap: 0.65rem; overflow-x: auto; padding: 0.2rem 0 0.35rem;">
+                                <span style="font-size: 0.8rem; color: var(--text-muted);">Cargando...</span>
                             </div>
                         </div>
 
+                        <!-- Etiqueta -->
                         <div>
-                            <label style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Etiqueta (Tag):</label>
-                            <input type="text" id="mov-tag" placeholder="ej. supermercado" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                            <label for="mov-tag" style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.3rem;">Etiqueta</label>
+                            <input type="text" id="mov-tag" placeholder="ej. supermercado, viaje" style="width: 100%; padding: 0.55rem 0.7rem; border-radius: 10px; border: 1px solid var(--border); background: rgba(9, 13, 22, 0.75); color: var(--text); font-size: 0.86rem;">
                         </div>
                     </div>
 
-                    <!-- Campos específicos para Transferencia -->
-                    <div id="section-transfer" style="display: none; flex-direction: column; gap: 1rem;">
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1.5fr; gap: 0.75rem; align-items: center;">
-                            <div>
-                                <label style="display: block; font-size: 0.81rem; margin-bottom: 0.3rem;">Monto Origen:</label>
-                                <input type="number" step="0.01" id="tr-from-amount" placeholder="0.00" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+                    <!-- SECCIÓN TRANSFERENCIA -->
+                    <div id="section-transfer" style="display: none; flex-direction: column; gap: 0.95rem;">
+                        <!-- Fila alineada: Símbolo + Monto Origen + Fecha -->
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; background: rgba(9, 13, 22, 0.65); border: 1px solid var(--border); border-radius: 13px; padding: 0.75rem 0.95rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.15rem; flex: 1; min-width: 150px;">
+                                <span id="tr-from-label" style="font-size: 0.68rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;">Sale de origen</span>
+                                <div style="display: flex; align-items: baseline; gap: 0.4rem;">
+                                    <span id="tr-currency-symbol" style="font-size: 1.65rem; font-weight: 800; color: #94a3b8; user-select: none;">$</span>
+                                    <input type="number" step="0.01" id="tr-from-amount" placeholder="0.00" style="width: 100%; min-width: 90px; background: transparent; border: none; outline: none; color: var(--text); font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; padding: 0;">
+                                </div>
                             </div>
-                            <div>
-                                <label style="display: block; font-size: 0.81rem; margin-bottom: 0.3rem;">Moneda:</label>
-                                <select id="tr-currency" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
-                                    <option value="$" selected>$</option>
-                                    <option value="USD">USD</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style="display: block; font-size: 0.81rem; margin-bottom: 0.3rem;">Fecha:</label>
-                                <input type="date" id="tr-date" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
+
+                            <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border); border-radius: 11px; padding: 0.38rem 0.6rem; display: flex; flex-direction: column; justify-content: center; flex-shrink: 0;">
+                                <label for="tr-date" style="display: block; font-size: 0.64rem; color: var(--text-muted); margin-bottom: 0.08rem; text-transform: uppercase; letter-spacing: 0.04em;">Fecha</label>
+                                <input type="date" id="tr-date" style="background: transparent; border: none; outline: none; color: var(--text); font-size: 0.82rem; padding: 0;">
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                            <div>
-                                <label style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Cuenta Origen:</label>
-                                <select id="tr-from-account" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
-                                    <option value="">-- Origen --</option>
-                                </select>
+                        <!-- Cuentas Origen / Destino con mismo layout visual -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
+                            <div style="background: rgba(9, 13, 22, 0.55); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem 0.9rem;">
+                                <label style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.45rem;">Cuenta Origen</label>
+                                <input type="hidden" id="tr-from-account" value="">
+                                <div id="tr-from-combo-wrapper" class="account-combo-root" data-target-input="tr-from-account" data-combo-key="trFrom" style="position: relative; width: 100%;">
+                                    <button type="button" id="tr-from-combo-trigger" class="account-combo-trigger" style="width: 100%; padding: 0.5rem 0.7rem; border-radius: 11px; border: 1px solid var(--border); background: rgba(15, 23, 42, 0.85); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; text-align: left; box-sizing: border-box;">
+                                        <div id="tr-from-combo-selected" class="account-combo-selected" style="display: flex; align-items: center; gap: 0.55rem; min-width: 0; flex: 1;">
+                                            <span style="color: var(--text-muted); font-size: 0.82rem;">Cargando cuentas...</span>
+                                        </div>
+                                        <span style="color: var(--text-muted); font-size: 0.76rem; flex-shrink: 0;">▾</span>
+                                    </button>
+                                    <div id="tr-from-combo-menu" class="account-combo-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40; background: #0f172a; border: 1px solid var(--border); border-radius: 12px; padding: 0.35rem; max-height: 260px; overflow-y: auto; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);"></div>
+                                </div>
                             </div>
-                            <div>
-                                <label style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Cuenta Destino:</label>
-                                <select id="tr-to-account" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
-                                    <option value="">-- Destino --</option>
-                                </select>
+
+                            <div style="background: rgba(9, 13, 22, 0.55); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem 0.9rem;">
+                                <label style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.45rem;">Cuenta Destino</label>
+                                <input type="hidden" id="tr-to-account" value="">
+                                <div id="tr-to-combo-wrapper" class="account-combo-root" data-target-input="tr-to-account" data-combo-key="trTo" style="position: relative; width: 100%;">
+                                    <button type="button" id="tr-to-combo-trigger" class="account-combo-trigger" style="width: 100%; padding: 0.5rem 0.7rem; border-radius: 11px; border: 1px solid var(--border); background: rgba(15, 23, 42, 0.85); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; text-align: left; box-sizing: border-box;">
+                                        <div id="tr-to-combo-selected" class="account-combo-selected" style="display: flex; align-items: center; gap: 0.55rem; min-width: 0; flex: 1;">
+                                            <span style="color: var(--text-muted); font-size: 0.82rem;">Cargando cuentas...</span>
+                                        </div>
+                                        <span style="color: var(--text-muted); font-size: 0.76rem; flex-shrink: 0;">▾</span>
+                                    </button>
+                                    <div id="tr-to-combo-menu" class="account-combo-menu" style="display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40; background: #0f172a; border: 1px solid var(--border); border-radius: 12px; padding: 0.35rem; max-height: 260px; overflow-y: auto; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bloque Multimoneda (visible solo cuando moneda origen != moneda destino) -->
+                        <div id="tr-fx-panel" style="display: none; flex-direction: column; gap: 0.75rem; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.32); border-radius: 13px; padding: 0.85rem 0.95rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                                <span style="font-size: 0.78rem; font-weight: 700; color: #93c5fd;">Conversión entre monedas</span>
+                                <span id="tr-implied-rate-pill" style="font-size: 0.74rem; font-weight: 700; color: #34d399; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.32); padding: 0.16rem 0.55rem; border-radius: 999px;">TC implícito: —</span>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end;">
+                                <div>
+                                    <label for="tr-to-amount" id="tr-to-amount-label" style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Monto Destino</label>
+                                    <div style="display: flex; align-items: center; gap: 0.45rem; background: rgba(9, 13, 22, 0.85); border: 1px solid var(--border); border-radius: 10px; padding: 0.48rem 0.7rem;">
+                                        <span id="tr-to-currency-symbol" style="font-size: 1.05rem; font-weight: 800; color: #34d399;">U$S</span>
+                                        <input type="number" step="0.01" id="tr-to-amount" placeholder="0.00" style="width: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 1.05rem; font-weight: 800; padding: 0;">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label for="tr-fx-rate" id="tr-fx-rate-label" style="display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Tipo de cambio (ARS por 1 USD)</label>
+                                    <div style="display: flex; align-items: center; gap: 0.45rem; background: rgba(9, 13, 22, 0.85); border: 1px solid var(--border); border-radius: 10px; padding: 0.48rem 0.7rem;">
+                                        <input type="number" step="0.01" id="tr-fx-rate" placeholder="ej. 1250.00" style="width: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 0.98rem; font-weight: 700; padding: 0;">
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; gap: 0.4rem;">
+                                    <button type="button" id="btn-calc-to-from-rate" style="flex: 1; background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); padding: 0.52rem 0.65rem; border-radius: 10px; cursor: pointer; font-size: 0.76rem; font-weight: 700; white-space: nowrap;">
+                                        Calcular destino
+                                    </button>
+                                    <button type="button" id="btn-calc-from-rate" style="flex: 1; background: rgba(148, 163, 184, 0.14); color: var(--text); border: 1px solid var(--border); padding: 0.52rem 0.65rem; border-radius: 10px; cursor: pointer; font-size: 0.76rem; font-weight: 700; white-space: nowrap;">
+                                        Calcular origen
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
 
+                    <!-- Comentario común -->
                     <div>
-                        <label style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Comentario:</label>
-                        <textarea id="mov-comment" rows="2" style="width: 100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);" placeholder="Notas..."></textarea>
+                        <label for="mov-comment" style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.3rem;">Comentario</label>
+                        <textarea id="mov-comment" rows="2" placeholder="Agregá una nota o detalle..." style="width: 100%; padding: 0.55rem 0.7rem; border-radius: 10px; border: 1px solid var(--border); background: rgba(9, 13, 22, 0.75); color: var(--text); font-size: 0.86rem; resize: vertical;"></textarea>
                     </div>
 
-                    <div style="display: flex; gap: 1rem;">
-                        <button type="submit" id="btn-submit-mov" style="flex: 2; background-color: var(--accent); color: white; border: none; padding: 0.75rem; border-radius: var(--radius); cursor: pointer; font-weight: bold;">Registrar Movimiento</button>
-                        <button type="button" id="btn-cancel-edit" style="flex: 1; background-color: #64748b; color: white; border: none; padding: 0.75rem; border-radius: var(--radius); cursor: pointer; display: none;">Cancelar</button>
+                    <!-- Acciones -->
+                    <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; padding-top: 0.15rem;">
+                        <button type="submit" id="btn-submit-mov" style="flex: 2; min-width: 180px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; border: none; padding: 0.72rem 1.15rem; border-radius: 11px; cursor: pointer; font-weight: 700; font-size: 0.88rem;">
+                            Registrar Movimiento
+                        </button>
+                        <button type="button" id="btn-cancel-edit" style="flex: 1; min-width: 110px; background: rgba(100, 116, 139, 0.25); color: var(--text); border: 1px solid var(--border); padding: 0.72rem 0.95rem; border-radius: 11px; cursor: pointer; font-weight: 600; display: none;">
+                            Cancelar
+                        </button>
                     </div>
                 </form>
             </div>
 
-            <!-- Listado reciente con fecha, categoría/subcategoría/etiqueta y 2 decimales -->
-            <div style="margin-top: 1rem;">
-                <h3>Últimos Movimientos Registrados</h3>
-                <div id="recent-movements" style="margin-top: 1rem;" class="loading">Cargando historial...</div>
+            <!-- MODAL DE SUBCATEGORÍAS -->
+            <div id="subcategory-modal-backdrop" style="display: none; position: fixed; inset: 0; z-index: 80; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 1rem;">
+                <div id="subcategory-modal-card" style="width: 100%; max-width: 540px; background: #0f172a; border: 1px solid var(--border); border-radius: 18px; padding: 1.35rem; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); display: flex; flex-direction: column; gap: 1.1rem; max-height: 85vh; overflow-y: auto;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+                        <div id="subcategory-modal-header" style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;"></div>
+                        <button type="button" id="btn-close-submodal" style="background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border); width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 1rem; flex-shrink: 0;">✕</button>
+                    </div>
+
+                    <div id="subcategory-modal-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 0.75rem;"></div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding-top: 0.35rem; border-top: 1px solid var(--border);">
+                        <button type="button" id="btn-clear-subcat" style="background: transparent; color: var(--text-muted); border: 1px solid var(--border); padding: 0.55rem 0.9rem; border-radius: 10px; cursor: pointer; font-size: 0.82rem; font-weight: 600;">
+                            Solo categoría principal
+                        </button>
+                        <button type="button" id="btn-done-subcat" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; padding: 0.55rem 1.1rem; border-radius: 10px; cursor: pointer; font-size: 0.84rem; font-weight: 700;">
+                            Listo
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HISTORIAL RECIENTE -->
+            <div style="display: flex; flex-direction: column; gap: 0.65rem; padding-top: 0.25rem; border-top: 1px solid var(--border);">
+                <h3 style="margin: 0; font-size: 1rem;">Últimos Movimientos Registrados</h3>
+                <div id="recent-movements" class="loading">Cargando historial...</div>
             </div>
         </div>
     `;
@@ -169,6 +235,261 @@ let cachedAccounts = [];
 let cachedCategories = [];
 let cachedTransactions = [];
 let cachedTransfers = [];
+let openAccountComboKey = null;
+let activeSubModalParentUid = null;
+
+function getCurrencyInfo(currencyRaw) {
+    const code = String(currencyRaw || 'ARS').trim().toUpperCase();
+    if (code.includes('USD') || code.includes('US$') || code.includes('DOL')) {
+        return { code: 'USD', symbol: 'U$S' };
+    }
+    if (code.includes('EUR') || code.includes('€')) {
+        return { code: 'EUR', symbol: '€' };
+    }
+    return { code: 'ARS', symbol: '$' };
+}
+
+function renderAccountIconHtml(acc, sizePx = 32) {
+    if (acc?.icon && String(acc.icon).startsWith('uploads/')) {
+        return `<img src="http://localhost:3000/${acc.icon}" style="width: ${sizePx}px; height: ${sizePx}px; object-fit: cover; border-radius: 8px; display: block;" alt="${acc.title || 'Cuenta'}">`;
+    }
+    if (acc?.icon) {
+        return `<span style="font-size: ${Math.max(14, Math.round(sizePx * 0.55))}px; line-height: 1;">${acc.icon}</span>`;
+    }
+    return `<span style="font-size: ${Math.max(14, Math.round(sizePx * 0.55))}px; line-height: 1;">💳</span>`;
+}
+
+function renderCategoryIconHtml(cat, sizePx = 68, fallbackEmoji = '📁') {
+    if (cat?.icon) {
+        const iconStr = String(cat.icon);
+        if (iconStr.startsWith('http') || iconStr.startsWith('/') || iconStr.startsWith('data:') || iconStr.includes('.')) {
+            return `<img src="${iconStr}" alt="${cat.title || ''}" style="width: ${sizePx}px; height: ${sizePx}px; object-fit: cover; border-radius: 14px; display: block;" />`;
+        }
+        return `<span style="font-size: ${Math.max(20, Math.round(sizePx * 0.58))}px; line-height: 1;">${iconStr}</span>`;
+    }
+    return `<span style="font-size: ${Math.max(20, Math.round(sizePx * 0.58))}px; line-height: 1;">${fallbackEmoji}</span>`;
+}
+
+function syncSelectedCategoryHeroIcon() {
+    const badge = document.getElementById('selected-category-badge');
+    const subPill = document.getElementById('selected-subcategory-pill');
+    if (!badge) return;
+
+    const subUid = document.getElementById('mov-selected-subcategory')?.value;
+    const catUid = document.getElementById('mov-selected-category')?.value;
+    const subCat = subUid ? cachedCategories.find(c => c.uid === subUid) : null;
+    const mainCat = catUid ? cachedCategories.find(c => c.uid === catUid) : null;
+    const activeCat = subCat || mainCat;
+
+    if (!activeCat) {
+        badge.innerHTML = `<span style="font-size: 1.5rem;">📁</span>`;
+    } else {
+        badge.innerHTML = renderCategoryIconHtml(activeCat, 48, '📁');
+    }
+
+    if (subPill) {
+        if (subCat) {
+            subPill.style.display = 'inline-flex';
+            subPill.innerHTML = `<span>Subcategoría: <strong>${subCat.title}</strong></span>`;
+        } else {
+            subPill.style.display = 'none';
+            subPill.innerHTML = '';
+        }
+    }
+}
+
+function syncTransferFxUi({ syncRateInputFromAmounts = true } = {}) {
+    const fxPanel = document.getElementById('tr-fx-panel');
+    const fromUid = document.getElementById('tr-from-account')?.value;
+    const toUid = document.getElementById('tr-to-account')?.value;
+    const fromAcc = cachedAccounts.find(a => a.uid === fromUid);
+    const toAcc = cachedAccounts.find(a => a.uid === toUid);
+
+    const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+    const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+    const isCrossCurrency = Boolean(fromAcc && toAcc && fromInfo.code !== toInfo.code);
+
+    const fromAmtInput = document.getElementById('tr-from-amount');
+    const toAmtInput = document.getElementById('tr-to-amount');
+    const fxRateInput = document.getElementById('tr-fx-rate');
+    const toSymEl = document.getElementById('tr-to-currency-symbol');
+    const toLabelEl = document.getElementById('tr-to-amount-label');
+    const fxLabelEl = document.getElementById('tr-fx-rate-label');
+    const ratePillEl = document.getElementById('tr-implied-rate-pill');
+
+    if (!fxPanel) return;
+
+    if (!isCrossCurrency) {
+        fxPanel.style.display = 'none';
+        if (toAmtInput && fromAmtInput) {
+            toAmtInput.value = fromAmtInput.value;
+        }
+        return;
+    }
+
+    fxPanel.style.display = 'flex';
+    if (toSymEl) toSymEl.textContent = toInfo.symbol;
+    if (toLabelEl) toLabelEl.textContent = `Entra a destino (${toInfo.code})`;
+
+    const nonBaseIsUsd = fromInfo.code === 'USD' || toInfo.code === 'USD';
+    if (fxLabelEl) {
+        fxLabelEl.textContent = nonBaseIsUsd
+            ? `Tipo de cambio ($ por 1 U$S)`
+            : `Tipo de cambio (${fromInfo.symbol} por 1 ${toInfo.symbol})`;
+    }
+
+    const fromVal = parseFloat(fromAmtInput?.value);
+    const toVal = parseFloat(toAmtInput?.value);
+
+    if (!isNaN(fromVal) && fromVal > 0 && !isNaN(toVal) && toVal > 0) {
+        let rate;
+        if (fromInfo.code === 'ARS' && toInfo.code === 'USD') {
+            rate = fromVal / toVal;
+        } else if (fromInfo.code === 'USD' && toInfo.code === 'ARS') {
+            rate = toVal / fromVal;
+        } else {
+            rate = fromVal / toVal;
+        }
+
+        if (ratePillEl) {
+            const rateFmt = rate.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            ratePillEl.textContent = nonBaseIsUsd
+                ? `TC implícito: 1 U$S = $ ${rateFmt}`
+                : `TC implícito: 1 ${toInfo.symbol} = ${fromInfo.symbol} ${rateFmt}`;
+        }
+
+        if (syncRateInputFromAmounts && fxRateInput && document.activeElement !== fxRateInput) {
+            fxRateInput.value = rate.toFixed(2);
+        }
+    } else if (ratePillEl) {
+        ratePillEl.textContent = 'TC implícito: —';
+    }
+}
+
+function syncCurrencyIndicators() {
+    const type = document.getElementById('mov-current-type')?.value || 'EXPENSE';
+    const badge = document.getElementById('form-currency-badge');
+    const stdSymbolEl = document.getElementById('std-currency-symbol');
+    const trSymbolEl = document.getElementById('tr-currency-symbol');
+    const trFromLabel = document.getElementById('tr-from-label');
+
+    if (type === 'TRANSFER') {
+        const fromUid = document.getElementById('tr-from-account')?.value;
+        const toUid = document.getElementById('tr-to-account')?.value;
+        const fromAcc = cachedAccounts.find(a => a.uid === fromUid);
+        const toAcc = cachedAccounts.find(a => a.uid === toUid);
+        const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+        const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+
+        if (trSymbolEl) trSymbolEl.textContent = fromInfo.symbol;
+        if (trFromLabel) trFromLabel.textContent = `Sale de origen (${fromInfo.code})`;
+        if (badge) {
+            badge.textContent = fromInfo.code === toInfo.code
+                ? `${fromInfo.code} · ${fromInfo.symbol}`
+                : `${fromInfo.code} → ${toInfo.code}`;
+        }
+        syncTransferFxUi();
+    } else {
+        const accUid = document.getElementById('mov-account')?.value;
+        const acc = cachedAccounts.find(a => a.uid === accUid);
+        const info = getCurrencyInfo(acc?.currencyCode || acc?.currency);
+        if (stdSymbolEl) stdSymbolEl.textContent = info.symbol;
+        if (badge) badge.textContent = `${info.code} · ${info.symbol}`;
+    }
+}
+
+function setOpenAccountCombo(comboKeyOrNull) {
+    openAccountComboKey = comboKeyOrNull;
+    document.querySelectorAll('.account-combo-root').forEach(root => {
+        const key = root.getAttribute('data-combo-key');
+        const menu = root.querySelector('.account-combo-menu');
+        if (!menu) return;
+        const isOpen = Boolean(comboKeyOrNull && key === comboKeyOrNull);
+        menu.style.display = isOpen ? 'flex' : 'none';
+        menu.style.flexDirection = 'column';
+        menu.style.gap = '0.25rem';
+    });
+}
+
+function closeSubcategoryModal() {
+    activeSubModalParentUid = null;
+    const backdrop = document.getElementById('subcategory-modal-backdrop');
+    if (backdrop) {
+        backdrop.style.display = 'none';
+    }
+}
+
+function openSubcategoryModal(parentUid) {
+    const parentCat = cachedCategories.find(c => c.uid === parentUid);
+    if (!parentCat) return;
+
+    const subs = cachedCategories.filter(c => c.parent_uid === parentUid);
+    if (subs.length === 0) {
+        document.getElementById('mov-selected-subcategory').value = '';
+        syncSelectedCategoryHeroIcon();
+        return;
+    }
+
+    activeSubModalParentUid = parentUid;
+    const backdrop = document.getElementById('subcategory-modal-backdrop');
+    const header = document.getElementById('subcategory-modal-header');
+    const grid = document.getElementById('subcategory-modal-grid');
+    const selectedSubUid = document.getElementById('mov-selected-subcategory')?.value || '';
+
+    if (header) {
+        header.innerHTML = `
+            <div style="width: 48px; height: 48px; border-radius: 12px; background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(59, 130, 246, 0.35); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;">
+                ${renderCategoryIconHtml(parentCat, 42, '📁')}
+            </div>
+            <div style="min-width: 0;">
+                <div style="font-size: 1rem; font-weight: 800; color: var(--text);">${parentCat.title || 'Categoría'}</div>
+                <div style="font-size: 0.76rem; color: var(--text-muted);">Elegí una subcategoría (${subs.length})</div>
+            </div>
+        `;
+    }
+
+    if (grid) {
+        grid.innerHTML = subs.map(sub => {
+            const isSelected = sub.uid === selectedSubUid;
+            return `
+                <button type="button" class="submodal-item" data-uid="${sub.uid}" style="
+                    background: ${isSelected ? 'rgba(16, 185, 129, 0.2)' : 'rgba(15, 23, 42, 0.85)'};
+                    border: 1.5px solid ${isSelected ? '#10b981' : 'var(--border)'};
+                    border-radius: 14px;
+                    padding: 0.75rem 0.5rem;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 0.45rem;
+                    cursor: pointer;
+                    color: var(--text);
+                    text-align: center;
+                    transition: all 0.16s;
+                ">
+                    <div style="width: 68px; height: 68px; border-radius: 14px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                        ${renderCategoryIconHtml(sub, 66, '🔹')}
+                    </div>
+                    <span style="font-size: 0.78rem; font-weight: ${isSelected ? '700' : '600'}; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${sub.title || ''}</span>
+                </button>
+            `;
+        }).join('');
+
+        grid.querySelectorAll('.submodal-item').forEach(btn => {
+            btn.onclick = () => {
+                const subUid = btn.getAttribute('data-uid');
+                const currentSub = document.getElementById('mov-selected-subcategory').value;
+                document.getElementById('mov-selected-subcategory').value = currentSub === subUid ? '' : subUid;
+                syncSelectedCategoryHeroIcon();
+                closeSubcategoryModal();
+            };
+        });
+    }
+
+    if (backdrop) {
+        backdrop.style.display = 'flex';
+    }
+}
 
 async function initializeMovementView() {
     const today = new Date().toISOString().split('T')[0];
@@ -186,138 +507,189 @@ async function initializeMovementView() {
 
         populateDropdowns();
         setupFormInteractivity();
+        syncCurrencyIndicators();
+        syncSelectedCategoryHeroIcon();
         await loadRecentMovements();
-
     } catch (err) {
         console.error('Error inicializando vista de movimientos:', err);
     }
 }
 
 function populateDropdowns() {
-    renderAccountSelector();
+    renderAllAccountCombos();
     renderCategoryCarousel('expense');
-
-    const fromAccSelect = document.getElementById('tr-from-account');
-    const toAccSelect = document.getElementById('tr-to-account');
-    
-    let accOptions = '<option value="">-- Seleccionar cuenta --</option>';
-    
-    // Filtrar solo las cuentas que NO sean tarjetas de crédito para el combo de transferencias
-    const cashAccounts = cachedAccounts.filter(acc => !acc.type || acc.type !== 'credit_card');
-
-    cashAccounts.forEach(acc => {
-        accOptions += `<option value="${acc.uid}" data-currency="${acc.currencyCode}">${acc.title} (${acc.currencyCode || 'ARS'})</option>`;
-    });
-
-    fromAccSelect.innerHTML = accOptions;
-    toAccSelect.innerHTML = accOptions;
 }
 
-function renderAccountSelector() {
-    const gridContainer = document.getElementById('account-selector-grid');
-    const hiddenInput = document.getElementById('mov-account');
+function formatAccountBalance(acc) {
+    const info = getCurrencyInfo(acc?.currencyCode || acc?.currency);
+    const balFmt = Number(acc?.balance || 0).toLocaleString('es-AR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+    return { info, text: `${info.code} · ${info.symbol} ${balFmt}` };
+}
 
-    if (cachedAccounts.length === 0) {
-        gridContainer.innerHTML = `<span style="font-size: 0.8rem; color: var(--text-muted);">Sin cuentas registradas.</span>`;
-        return;
-    }
+function renderAllAccountCombos() {
+    document.querySelectorAll('.account-combo-root').forEach(root => {
+        const targetInputId = root.getAttribute('data-target-input');
+        const comboKey = root.getAttribute('data-combo-key');
+        const hiddenInput = document.getElementById(targetInputId);
+        const selectedContainer = root.querySelector('.account-combo-selected');
+        const menuContainer = root.querySelector('.account-combo-menu');
+        const triggerBtn = root.querySelector('.account-combo-trigger');
 
-    let html = '';
-    cachedAccounts.forEach((acc, index) => {
-        if (index === 0 && !hiddenInput.value) {
-            hiddenInput.value = acc.uid;
+        if (!hiddenInput || !selectedContainer || !menuContainer || !triggerBtn) return;
+
+        const isTransferCombo = comboKey === 'trFrom' || comboKey === 'trTo';
+        const availableAccounts = isTransferCombo
+            ? cachedAccounts.filter(acc => !acc.type || acc.type !== 'credit_card')
+            : cachedAccounts;
+
+        if (availableAccounts.length === 0) {
+            selectedContainer.innerHTML = `<span style="font-size: 0.82rem; color: var(--text-muted);">Sin cuentas registradas</span>`;
+            menuContainer.innerHTML = '';
+            hiddenInput.value = '';
+            return;
         }
 
-        const isSelected = hiddenInput.value === acc.uid;
-        const borderColor = isSelected ? 'var(--accent)' : 'var(--border)';
-        const bgStyle = isSelected ? 'rgba(59, 130, 246, 0.25)' : 'rgba(15, 23, 42, 0.4)';
-
-        let iconHtml = `<span style="font-size: 1.5rem;">💳</span>`;
-        if (acc.icon && acc.icon.startsWith('uploads/')) {
-            iconHtml = `<img src="http://localhost:3000/${acc.icon}" style="width: 36px; height: 36px; object-fit: cover; border-radius: 4px;" alt="Logo">`;
+        if (!hiddenInput.value || !availableAccounts.some(a => a.uid === hiddenInput.value)) {
+            if (comboKey === 'trTo' && availableAccounts.length > 1) {
+                const fromUid = document.getElementById('tr-from-account')?.value;
+                const altAcc = availableAccounts.find(a => a.uid !== fromUid) || availableAccounts[0];
+                hiddenInput.value = altAcc.uid;
+            } else {
+                hiddenInput.value = availableAccounts[0].uid;
+            }
         }
 
-        html += `
-            <div class="account-card-item" data-uid="${acc.uid}" data-type="${acc.type || ''}" style="background: ${bgStyle}; border: 2px solid ${borderColor}; border-radius: 6px; padding: 0.5rem; display: flex; align-items: center; gap: 0.5rem; cursor: pointer; transition: all 0.2s; box-sizing: border-box;">
-                <div style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                    ${iconHtml}
-                </div>
-                <div style="overflow: hidden; text-overflow: ellipsis;">
-                    <div style="font-size: 0.8rem; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${acc.title}</div>
-                    <div style="font-size: 0.7rem; color: var(--text-muted);">${Number(acc.balance || 0).toFixed(2)} ${acc.currencyCode || ''}</div>
-                </div>
+        const activeAcc = availableAccounts.find(a => a.uid === hiddenInput.value) || availableAccounts[0];
+        const activeBal = formatAccountBalance(activeAcc);
+
+        selectedContainer.innerHTML = `
+            <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;">
+                ${renderAccountIconHtml(activeAcc, 32)}
+            </div>
+            <div style="min-width: 0; flex: 1;">
+                <div style="font-size: 0.82rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${activeAcc.title || 'Cuenta'}</div>
+                <div style="font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${activeBal.text}</div>
             </div>
         `;
-    });
 
-    gridContainer.innerHTML = html;
+        menuContainer.innerHTML = availableAccounts.map(acc => {
+            const isSelected = acc.uid === activeAcc.uid;
+            const bal = formatAccountBalance(acc);
+            return `
+                <button type="button" class="account-combo-option" data-uid="${acc.uid}" data-type="${acc.type || ''}" style="
+                    width: 100%;
+                    padding: 0.55rem 0.65rem;
+                    border-radius: 9px;
+                    border: 1px solid ${isSelected ? 'rgba(59, 130, 246, 0.55)' : 'transparent'};
+                    background: ${isSelected ? 'rgba(59, 130, 246, 0.18)' : 'transparent'};
+                    color: var(--text);
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    gap: 0.65rem;
+                    text-align: left;
+                    box-sizing: border-box;
+                ">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;">
+                        ${renderAccountIconHtml(acc, 32)}
+                    </div>
+                    <div style="min-width: 0; flex: 1;">
+                        <div style="font-size: 0.83rem; font-weight: ${isSelected ? '700' : '600'}; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${acc.title || 'Cuenta'}</div>
+                        <div style="font-size: 0.72rem; color: var(--text-muted);">${bal.text}</div>
+                    </div>
+                </button>
+            `;
+        }).join('');
 
-    document.querySelectorAll('.account-card-item').forEach(card => {
-        card.onclick = () => {
-            document.querySelectorAll('.account-card-item').forEach(c => {
-                c.style.borderColor = 'var(--border)';
-                c.style.background = 'rgba(15, 23, 42, 0.4)';
-            });
-            card.style.borderColor = 'var(--accent)';
-            card.style.background = 'rgba(59, 130, 246, 0.25)';
-            hiddenInput.value = card.getAttribute('data-uid');
-            
-            // Evaluar cuotas si es tarjeta
-            const accType = card.getAttribute('data-type');
-            const currentType = document.getElementById('mov-current-type').value;
-            const installmentsContainer = document.getElementById('installments-container');
-            if (accType && accType.toLowerCase() === 'credit_card' && currentType === 'EXPENSE') {
-                installmentsContainer.style.display = 'block';
-            } else {
-                installmentsContainer.style.display = 'none';
-            }
+        triggerBtn.onclick = (e) => {
+            e.stopPropagation();
+            setOpenAccountCombo(openAccountComboKey === comboKey ? null : comboKey);
         };
+
+        menuContainer.querySelectorAll('.account-combo-option').forEach(opt => {
+            opt.onclick = (e) => {
+                e.stopPropagation();
+                const uid = opt.getAttribute('data-uid');
+                const accType = opt.getAttribute('data-type');
+                hiddenInput.value = uid;
+                setOpenAccountCombo(null);
+                renderAllAccountCombos();
+                syncCurrencyIndicators();
+
+                if (comboKey === 'std') {
+                    const currentType = document.getElementById('mov-current-type').value;
+                    const installmentsContainer = document.getElementById('installments-container');
+                    if (accType && accType.toLowerCase() === 'credit_card' && currentType === 'EXPENSE') {
+                        installmentsContainer.style.display = 'block';
+                    } else {
+                        installmentsContainer.style.display = 'none';
+                    }
+                }
+            };
+        });
     });
 }
 
-function renderCategoryCarousel(catType) {
+function renderCategoryCarousel(catType, { openModalIfHasSubs = false } = {}) {
     const carouselContainer = document.getElementById('category-carousel');
     const selectedInput = document.getElementById('mov-selected-category');
-    
+    const subInput = document.getElementById('mov-selected-subcategory');
+
     carouselContainer.style.display = 'flex';
     carouselContainer.style.flexWrap = 'nowrap';
     carouselContainer.style.overflowX = 'auto';
-    carouselContainer.style.gap = '0.5rem';
-    carouselContainer.style.paddingBottom = '0.5rem';
+    carouselContainer.style.gap = '0.65rem';
+    carouselContainer.style.paddingBottom = '0.35rem';
 
     const parents = cachedCategories.filter(c => !c.parent_uid && c.type === catType);
 
     if (parents.length === 0) {
         carouselContainer.innerHTML = `<span style="font-size: 0.8rem; color: var(--text-muted);">Sin categorías.</span>`;
-        document.getElementById('subcategory-carousel').innerHTML = `<span style="font-size: 0.8rem; color: var(--text-muted);">-</span>`;
+        selectedInput.value = '';
+        subInput.value = '';
+        syncSelectedCategoryHeroIcon();
         return;
     }
 
+    if (!selectedInput.value || !parents.some(p => p.uid === selectedInput.value)) {
+        selectedInput.value = parents[0].uid;
+    }
+
     let html = '';
-    parents.forEach((cat, index) => {
-        if (index === 0 && !selectedInput.value) {
-            selectedInput.value = cat.uid;
-        }
-
+    parents.forEach(cat => {
         const isSelected = selectedInput.value === cat.uid;
-        const borderColor = isSelected ? 'var(--accent)' : 'var(--border)';
-        const bgStyle = isSelected ? 'rgba(59, 130, 246, 0.25)' : 'rgba(15, 23, 42, 0.4)';
-
-        let iconHtml = '📁';
-        if (cat.icon) {
-            if (cat.icon.startsWith('http') || cat.icon.startsWith('/') || cat.icon.includes('.')) {
-                iconHtml = `<img src="${cat.icon}" alt="" style="width: 50px !important; height: 50px !important; object-fit: contain; border-radius: 6px;" />`;
-            } else {
-                iconHtml = `<span style="font-size: 1.5rem; line-height: 1;">${cat.icon}</span>`;
-            }
-        }
+        const hasSubs = cachedCategories.some(c => c.parent_uid === cat.uid);
+        const borderColor = isSelected ? '#3b82f6' : 'var(--border)';
+        const bgStyle = isSelected ? 'rgba(59, 130, 246, 0.18)' : 'rgba(15, 23, 42, 0.75)';
 
         html += `
-            <div class="cat-card-item" data-uid="${cat.uid}" style="flex: 0 0 calc(25% - 0.4rem); width: calc(25% - 0.4rem); min-width: 65px; height: 90px; background: ${bgStyle}; border: 2px solid ${borderColor}; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; padding: 0.1rem; transition: all 0.2s; text-align: center; box-sizing: border-box;" title="${cat.title}">
-                <div style="margin-bottom: 0.3rem; display: flex; align-items: center; justify-content: center; width: 45px; height: 45px;">
-                    ${iconHtml}
+            <div class="cat-card-item" data-uid="${cat.uid}" style="
+                position: relative;
+                flex: 0 0 104px;
+                width: 104px;
+                min-height: 112px;
+                background: ${bgStyle};
+                border: 1.5px solid ${borderColor};
+                border-radius: 15px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 0.4rem;
+                cursor: pointer;
+                padding: 0.5rem 0.4rem;
+                transition: all 0.18s;
+                text-align: center;
+                box-sizing: border-box;
+            " title="${cat.title}">
+                ${hasSubs ? `<span style="position: absolute; top: 6px; right: 7px; font-size: 0.65rem; font-weight: 700; color: #93c5fd; background: rgba(59, 130, 246, 0.22); padding: 0.08rem 0.35rem; border-radius: 999px;">+sub</span>` : ''}
+                <div style="width: 72px; height: 72px; border-radius: 14px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                    ${renderCategoryIconHtml(cat, 70, '📁')}
                 </div>
-                <span style="font-size: 0.8rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-weight: 500;">${cat.title}</span>
+                <span style="font-size: 0.77rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-weight: ${isSelected ? '700' : '500'};">${cat.title}</span>
             </div>
         `;
     });
@@ -326,84 +698,21 @@ function renderCategoryCarousel(catType) {
 
     document.querySelectorAll('.cat-card-item').forEach(card => {
         card.onclick = () => {
-            document.querySelectorAll('.cat-card-item').forEach(c => {
-                c.style.borderColor = 'var(--border)';
-                c.style.background = 'rgba(15, 23, 42, 0.4)';
-            });
-            card.style.borderColor = 'var(--accent)';
-            card.style.background = 'rgba(59, 130, 246, 0.25)';
-            selectedInput.value = card.getAttribute('data-uid');
-            
-            renderSubcategoryCarousel(card.getAttribute('data-uid'));
-        };
-    });
-
-    if (parents.length > 0) {
-        const defaultUid = selectedInput.value || parents[0].uid;
-        selectedInput.value = defaultUid;
-        renderSubcategoryCarousel(defaultUid);
-    }
-}
-
-function renderSubcategoryCarousel(parentUid) {
-    const subCarouselContainer = document.getElementById('subcategory-carousel');
-    const subSelectedInput = document.getElementById('mov-selected-subcategory');
-    
-    subCarouselContainer.style.display = 'flex';
-    subCarouselContainer.style.flexWrap = 'nowrap';
-    subCarouselContainer.style.overflowX = 'auto';
-    subCarouselContainer.style.gap = '0.5rem';
-
-    const subs = cachedCategories.filter(c => c.parent_uid === parentUid);
-
-    if (subs.length === 0) {
-        subCarouselContainer.innerHTML = `<span style="font-size: 0.8rem; color: var(--text-muted); font-style: italic; padding: 1rem;">Sin subcategorías</span>`;
-        subSelectedInput.value = '';
-        return;
-    }
-
-    let html = '';
-    subs.forEach((sub, index) => {
-        if (index === 0 && !subSelectedInput.value) {
-            subSelectedInput.value = sub.uid;
-        }
-
-        const isSelected = subSelectedInput.value === sub.uid;
-        const borderColor = isSelected ? '#10b981' : 'var(--border)';
-        const bgStyle = isSelected ? 'rgba(16, 185, 129, 0.25)' : 'rgba(15, 23, 42, 0.4)';
-
-        let iconHtml = '🔹';
-        if (sub.icon) {
-            if (sub.icon.startsWith('http') || sub.icon.startsWith('/') || sub.icon.includes('.')) {
-                iconHtml = `<img src="${sub.icon}" alt="" style="width: 50px !important; height: 50px !important; object-fit: contain; border-radius: 6px;" />`;
-            } else {
-                iconHtml = `<span style="font-size: 1.5rem; line-height: 1;">${sub.icon}</span>`;
+            const uid = card.getAttribute('data-uid');
+            const prevUid = selectedInput.value;
+            selectedInput.value = uid;
+            if (prevUid !== uid) {
+                subInput.value = '';
             }
-        }
-
-        html += `
-            <div class="subcat-card-item" data-uid="${sub.uid}" style="flex: 0 0 calc(25% - 0.4rem); width: calc(25% - 0.4rem); min-width: 60px; height: 90px; background: ${bgStyle}; border: 2px solid ${borderColor}; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; padding: 0.3rem; transition: all 0.2s; text-align: center; box-sizing: border-box;" title="${sub.title}">
-                <div style="margin-bottom: 0.3rem; display: flex; align-items: center; justify-content: center; width: 45px; height: 45px;">
-                    ${iconHtml}
-                </div>
-                <span style="font-size: 0.8rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-weight: 500;">${sub.title}</span>
-            </div>
-        `;
-    });
-
-    subCarouselContainer.innerHTML = html;
-
-    document.querySelectorAll('.subcat-card-item').forEach(card => {
-        card.onclick = () => {
-            document.querySelectorAll('.subcat-card-item').forEach(c => {
-                c.style.borderColor = 'var(--border)';
-                c.style.background = 'rgba(15, 23, 42, 0.4)';
-            });
-            card.style.borderColor = '#10b981';
-            card.style.background = 'rgba(16, 185, 129, 0.25)';
-            subSelectedInput.value = card.getAttribute('data-uid');
+            renderCategoryCarousel(catType, { openModalIfHasSubs: true });
         };
     });
+
+    syncSelectedCategoryHeroIcon();
+
+    if (openModalIfHasSubs && selectedInput.value) {
+        openSubcategoryModal(selectedInput.value);
+    }
 }
 
 function setupFormInteractivity() {
@@ -415,45 +724,152 @@ function setupFormInteractivity() {
     const btnCancelEdit = document.getElementById('btn-cancel-edit');
     const btnToggleForm = document.getElementById('btn-toggle-form');
     const formContainer = document.getElementById('form-collapsible-container');
+    const modeTitle = document.getElementById('form-mode-title');
 
-    // Botón colapsable superior
+    const fromAmtInput = document.getElementById('tr-from-amount');
+    const toAmtInput = document.getElementById('tr-to-amount');
+    const fxRateInput = document.getElementById('tr-fx-rate');
+    const btnCalcToFromRate = document.getElementById('btn-calc-to-from-rate');
+    const btnCalcFromRate = document.getElementById('btn-calc-from-rate');
+
+    const subBackdrop = document.getElementById('subcategory-modal-backdrop');
+    const btnCloseSubModal = document.getElementById('btn-close-submodal');
+    const btnClearSubCat = document.getElementById('btn-clear-subcat');
+    const btnDoneSubCat = document.getElementById('btn-done-subcat');
+
+    if (fromAmtInput) {
+        fromAmtInput.addEventListener('input', () => syncTransferFxUi({ syncRateInputFromAmounts: true }));
+    }
+    if (toAmtInput) {
+        toAmtInput.addEventListener('input', () => syncTransferFxUi({ syncRateInputFromAmounts: true }));
+    }
+    if (fxRateInput) {
+        fxRateInput.addEventListener('input', () => syncTransferFxUi({ syncRateInputFromAmounts: false }));
+    }
+
+    if (btnCalcToFromRate) {
+        btnCalcToFromRate.onclick = () => {
+            const fromUid = document.getElementById('tr-from-account')?.value;
+            const toUid = document.getElementById('tr-to-account')?.value;
+            const fromAcc = cachedAccounts.find(a => a.uid === fromUid);
+            const toAcc = cachedAccounts.find(a => a.uid === toUid);
+            const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+            const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+
+            const fromVal = parseFloat(fromAmtInput?.value);
+            const rate = parseFloat(fxRateInput?.value);
+            if (isNaN(fromVal) || isNaN(rate) || rate <= 0 || !toAmtInput) return;
+
+            if (fromInfo.code === 'ARS' && toInfo.code === 'USD') {
+                toAmtInput.value = (fromVal / rate).toFixed(2);
+            } else if (fromInfo.code === 'USD' && toInfo.code === 'ARS') {
+                toAmtInput.value = (fromVal * rate).toFixed(2);
+            } else {
+                toAmtInput.value = (fromVal / rate).toFixed(2);
+            }
+            syncTransferFxUi({ syncRateInputFromAmounts: false });
+        };
+    }
+
+    if (btnCalcFromRate) {
+        btnCalcFromRate.onclick = () => {
+            const fromUid = document.getElementById('tr-from-account')?.value;
+            const toUid = document.getElementById('tr-to-account')?.value;
+            const fromAcc = cachedAccounts.find(a => a.uid === fromUid);
+            const toAcc = cachedAccounts.find(a => a.uid === toUid);
+            const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+            const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+
+            const toVal = parseFloat(toAmtInput?.value);
+            const rate = parseFloat(fxRateInput?.value);
+            if (isNaN(toVal) || isNaN(rate) || rate <= 0 || !fromAmtInput) return;
+
+            if (fromInfo.code === 'ARS' && toInfo.code === 'USD') {
+                fromAmtInput.value = (toVal * rate).toFixed(2);
+            } else if (fromInfo.code === 'USD' && toInfo.code === 'ARS') {
+                fromAmtInput.value = (toVal / rate).toFixed(2);
+            } else {
+                fromAmtInput.value = (toVal * rate).toFixed(2);
+            }
+            syncTransferFxUi({ syncRateInputFromAmounts: false });
+        };
+    }
+
+    if (btnCloseSubModal) btnCloseSubModal.onclick = () => closeSubcategoryModal();
+    if (btnDoneSubCat) btnDoneSubCat.onclick = () => closeSubcategoryModal();
+    if (btnClearSubCat) {
+        btnClearSubCat.onclick = () => {
+            document.getElementById('mov-selected-subcategory').value = '';
+            syncSelectedCategoryHeroIcon();
+            closeSubcategoryModal();
+        };
+    }
+    if (subBackdrop) {
+        subBackdrop.onclick = (e) => {
+            if (e.target === subBackdrop) closeSubcategoryModal();
+        };
+    }
+
+    document.addEventListener('click', (event) => {
+        if (!openAccountComboKey) return;
+        const clickedInsideAnyCombo = Array.from(document.querySelectorAll('.account-combo-root'))
+            .some(root => root.contains(event.target));
+        if (!clickedInsideAnyCombo) {
+            setOpenAccountCombo(null);
+        }
+    });
+
     btnToggleForm.onclick = () => {
         if (formContainer.style.display === 'none') {
             formContainer.style.display = 'block';
-            btnToggleForm.textContent = '✕ Ocultar Formulario';
+            btnToggleForm.textContent = '✕ Ocultar';
         } else {
+            setOpenAccountCombo(null);
+            closeSubcategoryModal();
             formContainer.style.display = 'none';
-            btnToggleForm.textContent = '+ Nuevo Movimiento';
+            btnToggleForm.textContent = '+ Nuevo';
         }
     };
 
     tabs.forEach(tab => {
         tab.onclick = () => {
+            setOpenAccountCombo(null);
+            closeSubcategoryModal();
             tabs.forEach(t => {
                 t.style.background = 'transparent';
-                t.style.opacity = '0.6';
+                t.style.borderColor = 'transparent';
+                t.style.color = 'var(--text-muted)';
             });
-            tab.style.opacity = '1';
-            
+
             const type = tab.getAttribute('data-type');
             currentTypeInput.value = type;
 
             if (type === 'EXPENSE') {
-                tab.style.background = 'rgba(239, 68, 68, 0.15)';
+                tab.style.background = 'rgba(239, 68, 68, 0.18)';
+                tab.style.borderColor = 'rgba(239, 68, 68, 0.55)';
+                tab.style.color = '#f87171';
                 standardSection.style.display = 'flex';
                 transferSection.style.display = 'none';
                 renderCategoryCarousel('expense');
             } else if (type === 'INCOME') {
-                tab.style.background = 'rgba(16, 185, 129, 0.15)';
+                tab.style.background = 'rgba(16, 185, 129, 0.18)';
+                tab.style.borderColor = 'rgba(16, 185, 129, 0.55)';
+                tab.style.color = '#34d399';
                 standardSection.style.display = 'flex';
                 transferSection.style.display = 'none';
+                installmentsContainer.style.display = 'none';
                 renderCategoryCarousel('income');
             } else if (type === 'TRANSFER') {
-                tab.style.background = 'rgba(59, 130, 246, 0.15)';
+                tab.style.background = 'rgba(59, 130, 246, 0.18)';
+                tab.style.borderColor = 'rgba(59, 130, 246, 0.55)';
+                tab.style.color = '#60a5fa';
                 standardSection.style.display = 'none';
                 transferSection.style.display = 'flex';
                 installmentsContainer.style.display = 'none';
+                renderAllAccountCombos();
             }
+
+            syncCurrencyIndicators();
         };
     });
 
@@ -465,29 +881,55 @@ function setupFormInteractivity() {
         const type = currentTypeInput.value;
 
         try {
- if (type === 'TRANSFER') {
+            if (type === 'TRANSFER') {
                 const fromAccountUid = document.getElementById('tr-from-account').value;
                 const toAccountUid = document.getElementById('tr-to-account').value;
                 const fromAmount = parseFloat(document.getElementById('tr-from-amount').value);
                 const date = document.getElementById('tr-date').value;
                 const comment = document.getElementById('mov-comment').value;
 
-                if (!fromAccountUid || !toAccountUid || isNaN(fromAmount)) {
-                    alert('Complete cuentas y monto de origen.');
+                if (!fromAccountUid || !toAccountUid || isNaN(fromAmount) || fromAmount <= 0) {
+                    alert('Completá cuentas y un monto de origen válido.');
                     return;
                 }
 
-                // 1. Definir el payload correctamente para transferencias
-                const payload = { 
-                    fromAccountUid, 
-                    toAccountUid, 
-                    fromAmount, 
-                    toAmount: fromAmount, 
-                    comment, 
-                    date 
-                };
+                if (fromAccountUid === toAccountUid) {
+                    alert('Elegí cuentas distintas para origen y destino.');
+                    return;
+                }
 
-                console.log("TRANSFER - Payload a enviar:", payload);
+                const fromAcc = cachedAccounts.find(a => a.uid === fromAccountUid);
+                const toAcc = cachedAccounts.find(a => a.uid === toAccountUid);
+                const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+                const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+                const isCrossCurrency = fromInfo.code !== toInfo.code;
+
+                let toAmount = fromAmount;
+                let exchangeRate = 1;
+
+                if (isCrossCurrency) {
+                    const rawToAmt = parseFloat(document.getElementById('tr-to-amount').value);
+                    if (isNaN(rawToAmt) || rawToAmt <= 0) {
+                        alert('Completá el monto destino en la moneda de la cuenta destino.');
+                        return;
+                    }
+                    toAmount = rawToAmt;
+                    exchangeRate = (fromInfo.code === 'ARS' && toInfo.code === 'USD')
+                        ? (fromAmount / toAmount)
+                        : (fromInfo.code === 'USD' && toInfo.code === 'ARS')
+                            ? (toAmount / fromAmount)
+                            : (fromAmount / toAmount);
+                }
+
+                const payload = {
+                    fromAccountUid,
+                    toAccountUid,
+                    fromAmount,
+                    toAmount,
+                    exchangeRate,
+                    comment,
+                    date
+                };
 
                 const url = editUid ? `http://localhost:3000/api/transfers/${editUid}` : 'http://localhost:3000/api/transfers';
                 const method = editUid ? 'PUT' : 'POST';
@@ -495,13 +937,12 @@ function setupFormInteractivity() {
                 const res = await fetch(url, {
                     method,
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload) // 2. Enviar el payload definido
+                    body: JSON.stringify(payload)
                 });
 
                 if (!res.ok) throw new Error('Error al guardar transferencia');
                 alert(editUid ? '¡Transferencia actualizada!' : '¡Transferencia registrada!');
-
-            }else {
+            } else {
                 const account_uid = document.getElementById('mov-account').value;
                 const parentCat = document.getElementById('mov-selected-category').value;
                 const subCat = document.getElementById('mov-selected-subcategory').value;
@@ -512,15 +953,17 @@ function setupFormInteractivity() {
                 const comment = document.getElementById('mov-comment').value;
 
                 if (!account_uid || isNaN(amount)) {
-                    alert('Seleccione cuenta y monto válido.');
+                    alert('Seleccioná cuenta y monto válido.');
                     return;
                 }
+
                 const apiType = type === 'INCOME' ? 'INCOME' : 'EXPENSE';
                 const selectedAcc = cachedAccounts.find(a => a.uid === account_uid);
                 const isCard = selectedAcc && selectedAcc.type && selectedAcc.type.toLowerCase() === 'credit_card';
-                const installments = (apiType === 'EXPENSE' && isCard) ? (parseInt(document.getElementById('mov-installments').value) || 1) : 1;
+                const installments = (apiType === 'EXPENSE' && isCard)
+                    ? (parseInt(document.getElementById('mov-installments').value) || 1)
+                    : 1;
 
-                // Decidir la URL y el payload según si es compra con tarjeta de crédito nueva
                 let url;
                 let method;
                 let payload;
@@ -534,26 +977,24 @@ function setupFormInteractivity() {
                         installments,
                         purchase_date: date,
                         comment,
-                        category_uid, // <--- ¡Faltaba agregar esto!
-                        tag           // <--- ¡Y esto!
+                        category_uid,
+                        tag
                     };
                 } else {
                     url = editUid ? `http://localhost:3000/api/transactions/${editUid}` : 'http://localhost:3000/api/transactions';
                     method = editUid ? 'PUT' : 'POST';
                     payload = {
-                        type: apiType, 
-                        account_uid, 
-                        category_uid, 
-                        tag, 
-                        amount, 
-                        comment, 
-                        date, 
+                        type: apiType,
+                        account_uid,
+                        category_uid,
+                        tag,
+                        amount,
+                        comment,
+                        date,
                         installments
                     };
                 }
-// Poné el debugger AQUÍ, donde 'payload' ya tiene datos asignados:
-console.log("PAYLOAD FINAL A ENVIAR:", payload);
-debugger;
+
                 const res = await fetch(url, {
                     method,
                     headers: { 'Content-Type': 'application/json' },
@@ -562,33 +1003,48 @@ debugger;
 
                 if (!res.ok) throw new Error('Error al guardar movimiento');
                 alert(editUid ? '¡Movimiento actualizado!' : '¡Movimiento registrado con éxito!');
-
             }
 
             resetFormToCreateMode();
             await loadRecentMovements();
-
         } catch (err) {
             alert('Error: ' + err.message);
         }
     };
+
+    if (modeTitle && !document.getElementById('edit-uid').value) {
+        modeTitle.textContent = 'Movimientos';
+    }
 }
 
 function resetFormToCreateMode() {
+    setOpenAccountCombo(null);
+    closeSubcategoryModal();
     const form = document.getElementById('movement-form');
     form.reset();
     document.getElementById('edit-uid').value = '';
     document.getElementById('edit-kind').value = '';
-    document.getElementById('form-mode-title').textContent = 'Nuevo Movimiento';
+    document.getElementById('mov-selected-category').value = '';
+    document.getElementById('mov-selected-subcategory').value = '';
+    document.getElementById('mov-account').value = '';
+    document.getElementById('tr-from-account').value = '';
+    document.getElementById('tr-to-account').value = '';
+    document.getElementById('tr-to-amount').value = '';
+    document.getElementById('tr-fx-rate').value = '';
+    document.getElementById('form-mode-title').textContent = 'Movimientos';
     document.getElementById('btn-submit-mov').textContent = 'Registrar Movimiento';
     document.getElementById('btn-cancel-edit').style.display = 'none';
-    
+
     const today = new Date().toISOString().split('T')[0];
     document.getElementById('mov-date').value = today;
     document.getElementById('tr-date').value = today;
-    
+
+    renderAllAccountCombos();
+
     const expenseTab = document.querySelector('.mov-tab[data-type="EXPENSE"]');
     if (expenseTab) expenseTab.click();
+    syncCurrencyIndicators();
+    syncSelectedCategoryHeroIcon();
 }
 
 async function loadRecentMovements() {
@@ -605,7 +1061,7 @@ async function loadRecentMovements() {
         const combined = [
             ...cachedTransactions.map(t => ({ ...t, kind: 'TX' })),
             ...cachedTransfers.map(tr => ({ ...tr, kind: 'TR', date: tr.date }))
-        ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 3); // Últimos 3 movimientos
+        ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 6);
 
         if (combined.length === 0) {
             recentDiv.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No hay movimientos registrados.</p>`;
@@ -618,61 +1074,94 @@ async function loadRecentMovements() {
 
             if (item.kind === 'TX') {
                 const isInc = item.type === 'INCOME';
-                const amountFormatted = Number(item.amountInAccountCurrency || item.amount || 0).toFixed(2);
-                
-                // Construir estructura: Categoría - Subcategoría - Etiqueta
-                let catPath = '';
-                if (item.category_title) {
-                    catPath = item.category_title;
-                }
-                const tagDisplay = item.tag ? ` / #${item.tag}` : '';
-                const categoryInfo = catPath ? `[${catPath}${tagDisplay}]` : (item.tag ? `[#${item.tag}]` : '');
+                const amountFormatted = Number(item.amountInAccountCurrency || item.amount || 0).toLocaleString('es-AR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                const acc = cachedAccounts.find(a => a.uid === item.account_uid);
+                const sym = getCurrencyInfo(acc?.currencyCode || acc?.currency || item.currency).symbol;
+
+                const tagDisplay = item.tag ? ` #${item.tag}` : '';
+                const categoryInfo = item.category_title ? `[${item.category_title}${tagDisplay}]` : (item.tag ? `[#${item.tag}]` : '');
 
                 html += `
-                    <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
-                        <div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-size: 0.75rem; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 0.1rem 0.4rem; border-radius: 4px;">${formattedDate}</span>
-                                <span style="font-weight: bold; color: ${isInc ? '#10b981' : '#ef4444'};">${isInc ? '🟢 Ingreso' : '🔴 Gasto'}</span>
-                                <span style="color: var(--text); font-weight: 500;">${item.account_title || ''}</span>
+                    <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); border-radius: 12px; padding: 0.7rem 0.95rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.86rem;">
+                        <div style="min-width: 0;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <span style="font-size: 0.72rem; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 0.14rem 0.45rem; border-radius: 6px;">${formattedDate}</span>
+                                <span style="font-weight: 700; color: ${isInc ? '#10b981' : '#ef4444'};">${isInc ? 'Ingreso' : 'Gasto'}</span>
+                                <span style="color: var(--text); font-weight: 600;">${item.account_title || acc?.title || ''}</span>
                             </div>
-                            <div style="margin-top: 0.25rem; font-size: 0.8rem; color: var(--accent);">
-                                ${categoryInfo} ${item.comment ? `- ${item.comment}` : ''}
+                            <div style="margin-top: 0.22rem; font-size: 0.78rem; color: var(--text-muted);">
+                                <span style="color: #60a5fa;">${categoryInfo}</span> ${item.comment ? `· ${item.comment}` : ''}
                             </div>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 1rem;">
-                            <div style="text-align: right;">
-                                <span style="font-weight: bold; font-size: 1.05rem; color: ${isInc ? '#10b981' : '#ef4444'};">${isInc ? '+' : '-'}$${amountFormatted}</span>
-                            </div>
-                            <div style="display: flex; gap: 0.25rem;">
-                                <button onclick="window.editMovement('${item.uid}', 'TX')" style="background: #3b82f6; color: white; border: none; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">Editar</button>
-                                <button onclick="window.deleteMovement('${item.uid}', 'TX')" style="background: #ef4444; color: white; border: none; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">Eliminar</button>
+                        <div style="display: flex; align-items: center; gap: 0.8rem;">
+                            <span style="font-weight: 800; font-size: 0.98rem; color: ${isInc ? '#10b981' : '#ef4444'};">${isInc ? '+' : '-'}${sym} ${amountFormatted}</span>
+                            <div style="display: flex; gap: 0.35rem;">
+                                <button type="button" onclick="window.editMovement('${item.uid}', 'TX')" style="background: rgba(59, 130, 246, 0.18); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35); padding: 0.3rem 0.62rem; border-radius: 7px; cursor: pointer; font-size: 0.75rem; font-weight: 600;">Editar</button>
+                                <button type="button" onclick="window.deleteMovement('${item.uid}', 'TX')" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 0.3rem 0.62rem; border-radius: 7px; cursor: pointer; font-size: 0.75rem; font-weight: 600;">Eliminar</button>
                             </div>
                         </div>
                     </div>
                 `;
             } else {
-                const fromAmt = Number(item.fromAmount || 0).toFixed(2);
-                const toAmt = Number(item.toAmount || 0).toFixed(2);
+                const fromAmtNum = Number(item.fromAmount || 0);
+                const toAmtNum = Number(item.toAmount || 0);
+                const fromAmt = fromAmtNum.toLocaleString('es-AR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                const toAmt = toAmtNum.toLocaleString('es-AR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                const fromAcc = cachedAccounts.find(a => a.uid === item.fromAccountUid);
+                const toAcc = cachedAccounts.find(a => a.uid === item.toAccountUid);
+                const fromInfo = getCurrencyInfo(fromAcc?.currencyCode || fromAcc?.currency);
+                const toInfo = getCurrencyInfo(toAcc?.currencyCode || toAcc?.currency);
+                const isCrossCurrency = fromInfo.code !== toInfo.code;
+
+                let fxDetailHtml = '';
+                if (isCrossCurrency && fromAmtNum > 0 && toAmtNum > 0) {
+                    const storedRate = parseFloat(item.exchangeRate);
+                    const impliedRate = (!isNaN(storedRate) && storedRate > 0)
+                        ? storedRate
+                        : (fromInfo.code === 'ARS' && toInfo.code === 'USD')
+                            ? (fromAmtNum / toAmtNum)
+                            : (fromInfo.code === 'USD' && toInfo.code === 'ARS')
+                                ? (toAmtNum / fromAmtNum)
+                                : (fromAmtNum / toAmtNum);
+                    const rateFmt = impliedRate.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    const nonBaseIsUsd = fromInfo.code === 'USD' || toInfo.code === 'USD';
+                    const rateLabel = nonBaseIsUsd
+                        ? `TC tomado: $ ${rateFmt} / U$S`
+                        : `TC tomado: ${fromInfo.symbol} ${rateFmt} / ${toInfo.symbol}`;
+
+                    fxDetailHtml = `
+                        <div style="margin-top: 0.25rem; font-size: 0.76rem; color: #34d399; font-weight: 600;">
+                            Sale: ${fromInfo.symbol} ${fromAmt} (${fromInfo.code}) · Entra en destino: ${toInfo.symbol} ${toAmt} (${toInfo.code}) · ${rateLabel}
+                        </div>
+                    `;
+                }
 
                 html += `
-                    <div style="background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem;">
-                        <div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-size: 0.75rem; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 0.1rem 0.4rem; border-radius: 4px;">${formattedDate}</span>
-                                <span style="font-weight: bold; color: #3b82f6;">🔵 Transferencia</span>
+                    <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); border-radius: 12px; padding: 0.7rem 0.95rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.86rem;">
+                        <div style="min-width: 0;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <span style="font-size: 0.72rem; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 0.14rem 0.45rem; border-radius: 6px;">${formattedDate}</span>
+                                <span style="font-weight: 700; color: #60a5fa;">Transferencia</span>
                             </div>
-                            <div style="margin-top: 0.25rem; font-size: 0.8rem; color: var(--text);">
-                                ${item.from_account_title || 'Origen'} ➔ ${item.to_account_title || 'Destino'} ${item.comment ? `(${item.comment})` : ''}
+                            <div style="margin-top: 0.22rem; font-size: 0.78rem; color: var(--text);">
+                                ${item.from_account_title || fromAcc?.title || 'Origen'} → ${item.to_account_title || toAcc?.title || 'Destino'} ${item.comment ? `<span style="color: var(--text-muted);">(${item.comment})</span>` : ''}
                             </div>
+                            ${fxDetailHtml}
                         </div>
-                        <div style="display: flex; align-items: center; gap: 1rem;">
-                            <div style="text-align: right;">
-                                <span style="font-weight: bold; font-size: 1.05rem; color: #3b82f6;">-$${fromAmt} ➔ +$${toAmt}</span>
-                            </div>
-                            <div style="display: flex; gap: 0.25rem;">
-                                <button onclick="window.editMovement('${item.uid}', 'TR')" style="background: #3b82f6; color: white; border: none; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">Editar</button>
-                                <button onclick="window.deleteMovement('${item.uid}', 'TR')" style="background: #ef4444; color: white; border: none; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">Eliminar</button>
+                        <div style="display: flex; align-items: center; gap: 0.8rem;">
+                            <span style="font-weight: 800; font-size: 0.94rem; color: #60a5fa;">-${fromInfo.symbol} ${fromAmt} → +${toInfo.symbol} ${toAmt}</span>
+                            <div style="display: flex; gap: 0.35rem;">
+                                <button type="button" onclick="window.editMovement('${item.uid}', 'TR')" style="background: rgba(59, 130, 246, 0.18); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35); padding: 0.3rem 0.62rem; border-radius: 7px; cursor: pointer; font-size: 0.75rem; font-weight: 600;">Editar</button>
+                                <button type="button" onclick="window.deleteMovement('${item.uid}', 'TR')" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 0.3rem 0.62rem; border-radius: 7px; cursor: pointer; font-size: 0.75rem; font-weight: 600;">Eliminar</button>
                             </div>
                         </div>
                     </div>
@@ -681,19 +1170,19 @@ async function loadRecentMovements() {
         });
         html += `</div>`;
         recentDiv.innerHTML = html;
-
     } catch (err) {
         recentDiv.innerHTML = `<p style="color: #ef4444;">Error al cargar historial: ${err.message}</p>`;
     }
 }
 
 window.editMovement = function(uid, kind) {
-    // Abrir formulario si está colapsado
+    setOpenAccountCombo(null);
+    closeSubcategoryModal();
     const formContainer = document.getElementById('form-collapsible-container');
     const btnToggleForm = document.getElementById('btn-toggle-form');
     if (formContainer.style.display === 'none') {
         formContainer.style.display = 'block';
-        btnToggleForm.textContent = '✕ Ocultar Formulario';
+        btnToggleForm.textContent = '✕ Ocultar';
     }
 
     if (kind === 'TX') {
@@ -701,11 +1190,12 @@ window.editMovement = function(uid, kind) {
         if (!tx) return;
         document.getElementById('edit-uid').value = tx.uid;
         document.getElementById('edit-kind').value = 'TX';
-        
+
         const targetTab = document.querySelector(`.mov-tab[data-type="${tx.type}"]`);
         if (targetTab) targetTab.click();
 
         document.getElementById('mov-account').value = tx.account_uid;
+        renderAllAccountCombos();
         document.getElementById('mov-amount').value = Number(tx.amountInAccountCurrency || tx.amount || 0).toFixed(2);
         document.getElementById('mov-date').value = tx.date ? tx.date.split('T')[0] : '';
         document.getElementById('mov-comment').value = tx.comment || '';
@@ -716,29 +1206,34 @@ window.editMovement = function(uid, kind) {
             if (cat) {
                 if (cat.parent_uid) {
                     document.getElementById('mov-selected-category').value = cat.parent_uid;
-                    renderCategoryCarousel(cat.type);
                     document.getElementById('mov-selected-subcategory').value = cat.uid;
-                    renderSubcategoryCarousel(cat.parent_uid);
+                    renderCategoryCarousel(cat.type);
                 } else {
                     document.getElementById('mov-selected-category').value = cat.uid;
+                    document.getElementById('mov-selected-subcategory').value = '';
                     renderCategoryCarousel(cat.type);
                 }
             }
         }
+        syncCurrencyIndicators();
+        syncSelectedCategoryHeroIcon();
     } else {
         const tr = cachedTransfers.find(t => t.uid === uid);
         if (!tr) return;
         document.getElementById('edit-uid').value = tr.uid;
         document.getElementById('edit-kind').value = 'TR';
-        
+
         const transferTab = document.querySelector('.mov-tab[data-type="TRANSFER"]');
         if (transferTab) transferTab.click();
 
         document.getElementById('tr-from-account').value = tr.fromAccountUid;
         document.getElementById('tr-to-account').value = tr.toAccountUid;
+        renderAllAccountCombos();
         document.getElementById('tr-from-amount').value = Number(tr.fromAmount || 0).toFixed(2);
+        document.getElementById('tr-to-amount').value = Number(tr.toAmount || tr.fromAmount || 0).toFixed(2);
         document.getElementById('tr-date').value = tr.date ? tr.date.split('T')[0] : '';
         document.getElementById('mov-comment').value = tr.comment || '';
+        syncCurrencyIndicators();
     }
 
     document.getElementById('form-mode-title').textContent = 'Editar Movimiento';

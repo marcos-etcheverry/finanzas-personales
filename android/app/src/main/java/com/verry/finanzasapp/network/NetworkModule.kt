@@ -37,11 +37,10 @@ class SmartFallbackInterceptor(private val context: Context) : Interceptor {
             .build()
 
         return try {
-            // Intento 1: Red Wi-Fi principal
             chain.proceed(primaryRequest)
         } catch (e: IOException) {
-            // Si la red principal falla (ej. estamos sin Wi-Fi y usando cable),
-            // verificamos que no estemos ya intentando en localhost para evitar bucles.
+            // Solo reintenta por USB si el host principal no es local.
+            // Timeouts cortos evitan que el modo calle se quede esperando dos IPs.
             if (primaryBaseUrl.host != "localhost" && primaryBaseUrl.host != "127.0.0.1") {
                 val fallbackRequest = originalRequest.newBuilder()
                     .url(
@@ -52,7 +51,6 @@ class SmartFallbackInterceptor(private val context: Context) : Interceptor {
                             .build()
                     )
                     .build()
-                // Intento 2: Fallback automático por USB (adb reverse)
                 chain.proceed(fallbackRequest)
             } else {
                 throw e
@@ -67,9 +65,12 @@ object NetworkModule {
     fun provideApiService(context: Context): ApiService {
         if (retrofitInstance == null) {
             val client = OkHttpClient.Builder()
-                .addInterceptor(SmartFallbackInterceptor(context))
-                .connectTimeout(4, TimeUnit.SECONDS) // Timeout rápido para no trabar la UI si la Wi-Fi no responde
-                .readTimeout(4, TimeUnit.SECONDS)
+                .addInterceptor(SmartFallbackInterceptor(context.applicationContext))
+                .connectTimeout(1200, TimeUnit.MILLISECONDS)
+                .readTimeout(3, TimeUnit.SECONDS)
+                .writeTimeout(3, TimeUnit.SECONDS)
+                .callTimeout(6, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
                 .build()
 
             retrofitInstance = Retrofit.Builder()

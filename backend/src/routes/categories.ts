@@ -23,6 +23,45 @@ export async function handleCategoriesRoutes(req: http.IncomingMessage, res: htt
     return false;
   }
 
+  // --- PUT /api/categories/reorder (Actualizar orden por Drag & Drop) ---
+  if (req.method === 'PUT' && pathname === '/api/categories/reorder') {
+    try {
+      const body = await parseJsonBody(req);
+      const items = Array.isArray(body.items) ? body.items : [];
+
+      if (items.length === 0) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Se requiere un array "items" con { uid, position }.' }));
+        return true;
+      }
+
+      const now = new Date().toISOString();
+      const updateStmt = db.prepare(`
+        UPDATE category
+        SET position = ?, modified = ?
+        WHERE uid = ? AND isRemoved = 0
+      `);
+
+      const runBatch = db.transaction((rows: Array<{ uid: string; position: number }>) => {
+        for (const row of rows) {
+          if (row && typeof row.uid === 'string' && Number.isFinite(Number(row.position))) {
+            updateStmt.run(Number(row.position), now, row.uid);
+          }
+        }
+      });
+
+      runBatch(items);
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, updated: items.length }));
+    } catch (err: any) {
+      console.error('[ERROR PUT /api/categories/reorder]:', err.message);
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+    return true;
+  }
+
   const categoryIdMatch = pathname.match(/^\/api\/categories\/(cat_.+)$/);
   const categoryUid = categoryIdMatch ? categoryIdMatch[1] : null;
 
@@ -73,10 +112,9 @@ export async function handleCategoriesRoutes(req: http.IncomingMessage, res: htt
         }
       }
 
-      const finalType = type || 'expense'; // 'income' o 'expense'
+      const finalType = type || 'expense';
       const finalParentUid = (parent_uid && parent_uid.trim() !== '') ? parent_uid : null;
       
-      // Calcular posición automática si no se provee
       const maxPosResult = db.prepare(`
         SELECT COALESCE(MAX(position), 0) as maxPos 
         FROM category 

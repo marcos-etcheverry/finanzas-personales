@@ -7,8 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,11 +26,21 @@ fun AppHeader(
     onTogglePrivacy: () -> Unit,
     syncStatusText: String,
     onSyncClick: () -> Unit,
+    pendingCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
+    val lower = syncStatusText.lowercase()
+    val badgeColor = when {
+        lower.contains("sincronizando") -> Color(0xFFF59E0B)
+        lower.contains("sincronizado") -> Color(0xFF10B981)
+        lower.contains("pendiente") || pendingCount > 0 -> Color(0xFFF59E0B)
+        lower.contains("sin pc") -> Color(0xFFEF4444)
+        else -> Color(0xFF64748B)
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = Color(0xFF131B2E).copy(alpha = 0.85f),
+        color = Color(0xFF131B2E).copy(alpha = 0.92f),
         tonalElevation = 4.dp
     ) {
         Row(
@@ -40,7 +51,6 @@ fun AppHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Izquierda: Logo y Títulos
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -53,7 +63,7 @@ fun AppHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Home,
+                        imageVector = Icons.Rounded.AccountBalanceWallet,
                         contentDescription = "Logo",
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
@@ -68,7 +78,7 @@ fun AppHeader(
                         lineHeight = 18.sp
                     )
                     Text(
-                        text = "Resumen General",
+                        text = "Modo calle · sync a demanda",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF94A3B8)
@@ -76,42 +86,39 @@ fun AppHeader(
                 }
             }
 
-            // Derecha: Botón de Privacidad y Badge de Sincronización
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Botón Ocultar/Mostrar Saldos
                 IconButton(onClick = onTogglePrivacy) {
                     Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Alternar Privacidad",
-                        tint = Color(0xFF94A3B8)
+                        imageVector = if (isPrivacyActive) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = if (isPrivacyActive) "Mostrar saldos" else "Ocultar saldos",
+                        tint = if (isPrivacyActive) Color(0xFFF59E0B) else Color(0xFF94A3B8)
                     )
                 }
 
-                // Badge de Sincronización
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF10B981).copy(alpha = 0.1f))
-                        .border(1.dp, Color(0xFF10B981).copy(alpha = 0.2f), RoundedCornerShape(50))
+                        .background(badgeColor.copy(alpha = 0.12f))
+                        .border(1.dp, badgeColor.copy(alpha = 0.35f), RoundedCornerShape(50))
                         .clickable { onSyncClick() }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF10B981))
+                            .background(badgeColor)
                     )
                     Text(
                         text = syncStatusText,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF10B981)
+                        color = badgeColor
                     )
                 }
             }

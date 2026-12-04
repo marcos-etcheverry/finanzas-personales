@@ -23,12 +23,12 @@ export function initDb() {
         color TEXT,                     -- Código hexadecimal
         currencyCode TEXT,
         include_in_balance INTEGER DEFAULT 1,
+        position INTEGER DEFAULT 0,
         isRemoved INTEGER DEFAULT 0,
         isActive INTEGER DEFAULT 1
       );
   `);
 
-  // Migración defensiva por si la tabla 'account' ya existía sin estas columnas
   const accountColumns = [
     "ALTER TABLE account ADD COLUMN type TEXT DEFAULT 'cash';",
     "ALTER TABLE account ADD COLUMN closing_day INTEGER;",
@@ -63,14 +63,24 @@ export function initDb() {
       modified TEXT NOT NULL,
       isRemoved INTEGER DEFAULT 0,
       title TEXT NOT NULL,
+      type TEXT DEFAULT 'expense',
       parent_uid TEXT,
       icon TEXT,
       color TEXT,
+      position INTEGER DEFAULT 0,
       FOREIGN KEY (parent_uid) REFERENCES category(uid)
     );
   `);
 
-  try { db.exec(`ALTER TABLE category ADD COLUMN parent_uid TEXT;`); } catch (err) {}
+  const categoryColumns = [
+    "ALTER TABLE category ADD COLUMN type TEXT DEFAULT 'expense';",
+    "ALTER TABLE category ADD COLUMN parent_uid TEXT;",
+    "ALTER TABLE category ADD COLUMN position INTEGER DEFAULT 0;"
+  ];
+
+  for (const sql of categoryColumns) {
+    try { db.exec(sql); } catch (err) {}
+  }
 
   // 4. Tabla de Cuotas de Tarjetas de Crédito
   db.exec(`
@@ -129,6 +139,12 @@ export function initDb() {
     );
   `);
 
+  try { db.exec(`ALTER TABLE \`transaction\` ADD COLUMN client_uid TEXT;`); } catch (e) {}
+  try { db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transaction_client_uid ON \`transaction\`(client_uid) WHERE client_uid IS NOT NULL;`); } catch (e) {}
+
+  try { db.exec(`ALTER TABLE transfer ADD COLUMN client_uid TEXT;`); } catch (e) {}
+  try { db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_transfer_client_uid ON transfer(client_uid) WHERE client_uid IS NOT NULL;`); } catch (e) {}
+
   // 7. Tabla de Configuración
   db.exec(`
     CREATE TABLE IF NOT EXISTS settings (
@@ -144,16 +160,16 @@ export function initDb() {
     console.log('[SEED] Poblando categorías iniciales...');
     const now = new Date().toISOString();
     const insertCat = db.prepare(`
-      INSERT INTO category (uid, created, modified, title, parent_uid)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO category (uid, created, modified, title, parent_uid, position)
+      VALUES (?, ?, ?, ?, ?, ?)
     `);
 
-    insertCat.run('cat_comida', now, now, 'Comida', null);
-    insertCat.run('cat_servicios', now, now, 'Servicios', null);
-    insertCat.run('cat_transporte', now, now, 'Transporte', null);
+    insertCat.run('cat_comida', now, now, 'Comida', null, 1);
+    insertCat.run('cat_servicios', now, now, 'Servicios', null, 2);
+    insertCat.run('cat_transporte', now, now, 'Transporte', null, 3);
 
-    insertCat.run('cat_supermercado', now, now, 'Supermercado', 'cat_comida');
-    insertCat.run('cat_restaurante', now, now, 'Restaurante', 'cat_comida');
+    insertCat.run('cat_supermercado', now, now, 'Supermercado', 'cat_comida', 1);
+    insertCat.run('cat_restaurante', now, now, 'Restaurante', 'cat_comida', 2);
     console.log('[SEED] Categorías base listas.');
   }
 }

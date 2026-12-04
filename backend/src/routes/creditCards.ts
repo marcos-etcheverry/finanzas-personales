@@ -432,6 +432,80 @@ if (req.method === 'POST' && pathname === '/api/credit-cards/settle') {
       return true;
     }
 }
+// 6. POST /api/credit-cards/pay - Liquidar resumen + transferir de forma atómica
+  if (req.method === 'POST' && pathname === '/api/credit-cards/pay') {
+    try {
+      const body = await parseJsonBody(req);
+      const { month, card_uid, fromAccountUid, amount, comment, date, client_uid } = body;
+
+      if (!month || !card_uid || !fromAccountUid || amount === undefined || amount === null) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'month, card_uid, fromAccountUid y amount son requeridos.' }));
+        return true;
+      }
+
+      if (client_uid) {
+        const existingTr = db.prepare(
+          'SELECT uid, fromAccountUid, toAccountUid, fromAmount, toAmount, date FROM transfer WHERE client_uid = ? AND isRemoved = 0'
+        ).get(client_uid) as any;
+        if (existingTr) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: true, transfer: existingTr, deduplicated: true }));
+          return true;
+        }
+      }
+
+      const accFrom = db.prepare('SELECT currencyCode FROM account WHERE uid = ?').get(fromAccountUid) as any;
+      const accTo = db.prepare('SELECT currencyCode FROM account WHERE uid = ?').get(card_uid) as any;
+      if (!accFrom || !accTo) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Cuenta origen o tarjeta no encontrada.' }));
+        return true;
+      }
+
+      const trUid = 'tr_' + Date.now();
+      const now = new Date().toISOString();
+      const trDate = date || now;
+
+      const executePay = db.transaction(() => {
+        const settleRes = db.prepare(`
+          UPDATE credit_card_installments
+          SET status = 'paid'
+          WHERE id IN (
+            SELECT ici.id
+            FROM credit_card_installments ici
+            JOIN "transaction" t ON ici.transaction_id = t.uid
+            WHERE t.account_uid = ?
+              AND strftime('%Y-%m', ici.due_date) = ?
+              AND ici.status = 'pending'
+          )
+        `).run(card_uid, month);
+
+        db.prepare(`UPDATE account_balance SET value = value - ?, updated_at = ? WHERE account_uid = ?`)
+          .run(amount, now, fromAccountUid);
+
+        db.prepare(`UPDATE account_balance SET value = value + ?, updated_at = ? WHERE account_uid = ?`)
+          .run(amount, now, card_uid);
+
+        db.prepare(`
+          INSERT INTO transfer
+            (uid, client_uid, created, modified, fromAccountUid, toAccountUid, fromAmount, fromCurrencyCode, toAmount, toCurrencyCode, date, comment)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(trUid, client_uid || null, now, now, fromAccountUid, card_uid, amount, accFrom.currencyCode, amount, accTo.currencyCode, trDate, comment || `Pago resumen ${month}`);
+
+        return { uid: trUid, settledCount: settleRes.changes, fromAccountUid, toAccountUid: card_uid, amount, date: trDate };
+      });
+
+      const result = executePay();
+      res.writeHead(201, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, ...result }));
+      return true;
+    } catch (err: any) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+      return true;
+    }
+  }
 
   return false;
 }
